@@ -1,0 +1,9 @@
+*-backups/
+*.lck
+fp-info-cache
+.mcp-backups/
+*.kicad_prl
+_autosave-*
+.DS_Store
+__pycache__/
+build/

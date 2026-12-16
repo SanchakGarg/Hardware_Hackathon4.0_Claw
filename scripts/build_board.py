@@ -1,0 +1,401 @@
+"""Gripper wrist board: placement, outline, holes, silkscreen, 2-layer routing, GND pours.
+
+Run with KiCad's bundled python (needs pcbnew + numpy):
+    $KP scripts/build_board.py gripper-wrist-pcb.kicad_pcb
+Idempotent: clears tracks, vias, zones, board drawings and mounting holes, then rebuilds them.
+Footprints and nets come from the schematic (Update PCB from Schematic / MCP sync) beforehand.
+
+Units mm. Board coordinates: origin = top-left board corner, x right, y down (top view).
+"""
+import sys, math, heapq
+import numpy as np
+import pcbnew
+
+PCB = sys.argv[1]
+OX, OY = 100.0, 80.0                     # board origin on the KiCad page
+W, H, RC = 64.0, 46.0, 3.0               # board size, corner radius
+HOLES = [(3.5, 3.5), (W - 3.5, 3.5), (3.5, H - 3.5), (W - 3.5, H - 3.5)]
+
+M, T = pcbnew.FromMM, pcbnew.ToMM
+V = lambda x, y: pcbnew.VECTOR2I(M(float(OX + x)), M(float(OY + y)))
+
+# ------------------------------------------------------------------ placement: ref -> (x, y, rotation deg)
+PLACE = {
+    # power path along the top edge: DC in -> TVS/bulk -> P-FET switch -> ACS712 loop -> servo bulk -> tool header
+    'J1': (4.5, 10.5, 270), 'C1': (10.5, 14.0, 0), 'D1': (21.0, 13.5, 90), 'C3': (24.5, 13.5, 90),
+    'Q1': (29.0, 9.5, 0), 'R1': (29.0, 13.5, 0), 'Q2': (34.0, 14.0, 0), 'R2': (34.5, 18.5, 0), 'R3': (29.5, 18.5, 0),
+    'J2': (38.5, 7.5, 0), 'C2': (48.0, 14.0, 0), 'C5': (57.0, 19.0, 90),
+    'J4': (61.0, 11.0, 0), 'J6': (61.0, 25.0, 0),
+    # signal headers along the bottom edge
+    'J3': (9.5, 42.0, 90), 'J7': (19.66, 42.0, 90), 'J5': (47.6, 42.0, 90),
+    # current sense divider
+    'R4': (10.5, 32.0, 90), 'R5': (14.0, 32.0, 90), 'C4': (17.5, 32.0, 90),
+    # buzzer + driver
+    'BZ1': (24.2, 27.0, 0), 'Q4': (37.5, 29.5, 0), 'R12': (37.5, 34.0, 0),
+    # servo PWM + pot feedback
+    'R6': (45.0, 22.5, 0), 'R7': (45.0, 26.0, 0), 'R8': (50.0, 26.0, 90), 'C6': (53.5, 26.0, 90),
+    # WS2812 level shifter
+    'R9': (42.0, 33.5, 90), 'Q3': (46.0, 33.5, 0), 'R10': (50.0, 33.5, 90), 'R11': (53.5, 33.5, 90),
+    'JP1': (46.0, 37.0, 0),
+}
+POWER = {'/+5V': 0.8, '/+5V_SW': 0.8, '/SERVO_5V': 0.8}
+SIG_W, CLR, VIA_D, VIA_DRILL, EDGE = 0.25, 0.2, 0.6, 0.3, 0.5
+
+# pin labels on the silkscreen, header ref -> labels for pin 1..n
+PIN_LABELS = {
+    'J7': ['5V', 'GND', '3V3', 'PWM', 'FB', 'ISNS', 'LED', 'BUZ', 'BTN', 'EN'],
+    'J3': ['5V', 'OUT', 'GND'], 'J5': ['5V', 'DIN', 'GND'],
+    'J4': ['5V', 'GND', 'PWM', 'FB'], 'J6': ['BTN', 'GND'],
+}
+
+b = pcbnew.LoadBoard(PCB)
+fps = {fp.GetReference(): fp for fp in b.GetFootprints()}
+
+# ------------------------------------------------------------------ clean slate
+junk = list(b.Zones()) + list(b.GetTracks()) + list(b.GetDrawings()) + \
+       [fps.pop(r) for r in [r for r in fps if r.startswith('H')]]
+for item in junk: b.Remove(item)
+
+# ------------------------------------------------------------------ rules (fab-house 2-layer)
+ds = b.GetDesignSettings()
+ds.m_TrackMinWidth = M(0.2); ds.m_ViasMinSize = M(0.5); ds.m_MinThroughDrill = M(0.3)
+ds.m_CopperEdgeClearance = M(EDGE); ds.m_HoleClearance = M(0.25); ds.m_HoleToHoleMin = M(0.5)
+ds.m_MinClearance = M(CLR)
+
+# ------------------------------------------------------------------ place footprints
+for ref, (x, y, r) in PLACE.items():
+    fp = fps[ref]
+    fp.SetPosition(V(x, y)); fp.SetOrientationDegrees(r)
+    if fp.IsFlipped(): fp.Flip(fp.GetPosition(), False)
+    rf = fp.Reference(); rf.SetTextSize(pcbnew.VECTOR2I(M(0.8), M(0.8))); rf.SetTextThickness(M(0.12))
+    fp.Value().SetVisible(False)
+missing = set(fps) - set(PLACE)
+if missing: sys.exit('unplaced: %s' % sorted(missing))
+
+# reference text positions that would otherwise land on pads or other parts
+REF_AT = {'C1': (10.5, 20.0), 'C2': (48.0, 20.0), 'BZ1': (28.0, 34.5), 'J1': (2.1, 13.2), 'J2': (41.2, 10.2),
+          'D1': (19.0, 18.8), 'C3': (24.5, 17.0), 'Q1': (31.8, 9.5), 'R1': (26.2, 13.5), 'Q2': (36.8, 14.0),
+          'R2': (37.4, 18.5), 'R3': (26.7, 18.5), 'C5': (57.0, 22.0), 'J4': (61.0, 8.6), 'J6': (61.0, 22.6),
+          'R4': (10.5, 28.9), 'R5': (14.0, 28.9), 'C4': (17.5, 28.9), 'Q4': (40.3, 29.5), 'R12': (34.5, 34.0),
+          'R6': (42.0, 22.5), 'R7': (42.0, 26.0), 'R8': (50.0, 22.9), 'C6': (53.5, 22.9),
+          'R9': (42.0, 30.4), 'Q3': (46.0, 30.8), 'R10': (50.0, 30.4), 'R11': (53.5, 30.4), 'JP1': (49.0, 37.0),
+          'J3': (12.0, 44.6), 'J7': (31.1, 44.6), 'J5': (50.1, 44.6)}
+for ref, (x, y) in REF_AT.items():
+    t = fps[ref].Reference(); t.SetPosition(V(x, y)); t.SetTextAngleDegrees(0)
+    t.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_CENTER)
+for ref in ('J3', 'J5', 'J7'):                    # header refs below the pins read as part labels; hide them
+    fps[ref].Reference().SetVisible(False)
+
+# mounting holes (board-only, so schematic parity stays clean)
+for i, (x, y) in enumerate(HOLES, 1):
+    lib = pcbnew.FootprintLoad('/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints/MountingHole.pretty',
+                               'MountingHole_3.2mm_M3')
+    lib.SetReference('H%d' % i); lib.SetPosition(V(x, y))
+    lib.SetBoardOnly(True); lib.SetExcludedFromBOM(True); lib.SetExcludedFromPosFiles(True)
+    lib.Reference().SetVisible(False); lib.Value().SetVisible(False)
+    b.Add(lib)
+
+# ------------------------------------------------------------------ outline
+def seg(layer, a, c, w):
+    s = pcbnew.PCB_SHAPE(b); s.SetShape(pcbnew.SHAPE_T_SEGMENT); s.SetLayer(layer); s.SetWidth(M(w))
+    s.SetStart(V(*a)); s.SetEnd(V(*c)); b.Add(s); return s
+
+def arc(layer, centre, start, mid, end, w):
+    s = pcbnew.PCB_SHAPE(b); s.SetShape(pcbnew.SHAPE_T_ARC); s.SetLayer(layer); s.SetWidth(M(w))
+    s.SetArcGeometry(V(*start), V(*mid), V(*end)); b.Add(s)
+
+k = RC * (1 - math.sqrt(0.5))
+for a, c in [((RC, 0), (W - RC, 0)), ((W, RC), (W, H - RC)), ((W - RC, H), (RC, H)), ((0, H - RC), (0, RC))]:
+    seg(pcbnew.Edge_Cuts, a, c, 0.1)
+arc(pcbnew.Edge_Cuts, None, (W - RC, 0), (W - k, k), (W, RC), 0.1)
+arc(pcbnew.Edge_Cuts, None, (W, H - RC), (W - k, H - k), (W - RC, H), 0.1)
+arc(pcbnew.Edge_Cuts, None, (RC, H), (k, H - k), (0, H - RC), 0.1)
+arc(pcbnew.Edge_Cuts, None, (0, RC), (k, k), (RC, 0), 0.1)
+
+# ------------------------------------------------------------------ silkscreen
+FS, BS = pcbnew.F_SilkS, pcbnew.B_SilkS
+
+def text(s, x, y, h=1.0, rot=0, layer=FS, bold=False, align='C'):
+    t = pcbnew.PCB_TEXT(b); t.SetText(s); t.SetLayer(layer); t.SetPosition(V(x, y))
+    t.SetTextSize(pcbnew.VECTOR2I(M(h), M(h))); t.SetTextThickness(M(h * (0.2 if bold else 0.15)))
+    t.SetTextAngleDegrees(rot)
+    t.SetHorizJustify({'C': pcbnew.GR_TEXT_H_ALIGN_CENTER, 'L': pcbnew.GR_TEXT_H_ALIGN_LEFT,
+                       'R': pcbnew.GR_TEXT_H_ALIGN_RIGHT}[align])
+    if layer == BS: t.SetMirrored(True)
+    b.Add(t)
+
+def pad_xy(ref, num):
+    for p in fps[ref].Pads():
+        if p.GetNumber() == str(num):
+            q = p.GetPosition(); return T(q.x) - OX, T(q.y) - OY
+    raise KeyError((ref, num))
+
+for ref, labels in PIN_LABELS.items():
+    for i, lab in enumerate(labels, 1):
+        x, y = pad_xy(ref, i)
+        if PLACE[ref][2] == 90:                       # bottom-edge headers: label above each pin, reading upwards
+            text(lab, x, y - 1.7, 0.8, 90, align='L')
+        else:                                         # right-edge headers: label left of each pin
+            text(lab, x - 1.6, y, 0.8, 0, align='R')
+text('+5V', pad_xy('J1', 1)[0], pad_xy('J1', 1)[1] - 2.2, 0.8)
+text('GND', pad_xy('J1', 2)[0], pad_xy('J1', 2)[1] + 2.2, 0.8)
+text('DC IN', 4.5, 19.9, 0.8)
+text('TO ACS712  IP+    IP-', 41.2, 4.6, 0.8)
+text('TOOL', 61.0, 21.2, 0.8)
+text('GLYPH S3', 31.1, 36.4, 0.8)
+text('BYPASS', 41.0, 37.0, 0.8)
+
+text('GRIPPER WRIST', 3.0, 22.6, 1.3, bold=True, align='L')
+text('rev A  ·  tool changer', 3.0, 24.4, 0.8, align='L')
+text('5V 2A  ·  EN = servo on', 3.0, 25.8, 0.8, align='L')
+text('GRIPPER WRIST rev A', W / 2, H / 2 - 3, 1.6, layer=BS, bold=True)
+text('MG995 tool port  ·  ACS712 force sense  ·  WS2812 status', W / 2, H / 2, 0.8, layer=BS)
+text('2026-12', W / 2, H / 2 + 2, 0.8, layer=BS)
+
+# ================================================================== router
+G = 0.2                                              # grid pitch
+NX, NY = int(round(W / G)) + 1, int(round(H / G)) + 1
+XS = np.arange(NX) * G; YS = np.arange(NY) * G
+LAYERS = [pcbnew.F_Cu, pcbnew.B_Cu]
+MARGIN = 0.15                                        # raster slack (cell centre vs real copper edge)
+
+net_names = {}
+for p in b.GetPads():
+    if p.GetNetCode() > 0: net_names[p.GetNetCode()] = p.GetNetname()
+GND = [c for c, n in net_names.items() if n == '/GND'][0]
+
+# owner[layer][y, x]: -1 free, -2 keep-out (edge / NPTH), else net code
+owner = [np.full((NY, NX), -1, np.int32) for _ in LAYERS]
+xx, yy = np.meshgrid(XS, YS)
+
+def mark_edge():
+    inside = (xx >= EDGE) & (xx <= W - EDGE) & (yy >= EDGE) & (yy <= H - EDGE)
+    for (cx, cy) in [(RC, RC), (W - RC, RC), (RC, H - RC), (W - RC, H - RC)]:
+        q = ((xx < RC) if cx == RC else (xx > W - RC)) & ((yy < RC) if cy == RC else (yy > H - RC))
+        inside &= ~(q & (np.hypot(xx - cx, yy - cy) > RC - EDGE))
+    for o in owner: o[~inside] = -2
+    for (hx, hy) in HOLES:
+        for o in owner: o[np.hypot(xx - hx, yy - hy) <= 1.6 + 0.3] = -2
+
+def mark_pad(p):
+    bb = p.GetBoundingBox()
+    x0, x1 = T(bb.GetLeft()) - OX, T(bb.GetRight()) - OX
+    y0, y1 = T(bb.GetTop()) - OY, T(bb.GetBottom()) - OY
+    i0, i1 = max(0, int(math.floor(x0 / G))), min(NX - 1, int(math.ceil(x1 / G)))
+    j0, j1 = max(0, int(math.floor(y0 / G))), min(NY - 1, int(math.ceil(y1 / G)))
+    net = p.GetNetCode() if p.GetNetCode() > 0 else -2
+    cells = []
+    for j in range(j0, j1 + 1):
+        for i in range(i0, i1 + 1):
+            if p.HitTest(V(i * G, j * G), 0): cells.append((j, i))
+    if not cells:                                     # tiny pad: at least its centre cell
+        q = p.GetPosition(); cells = [(int(round((T(q.y) - OY) / G)), int(round((T(q.x) - OX) / G)))]
+    for li, L in enumerate(LAYERS):
+        if p.IsOnLayer(L) or p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH:
+            for (j, i) in cells: owner[li][j, i] = net
+    if p.GetDrillSize().x > 0 and p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH:
+        pass
+    return cells
+
+def disk(r):
+    n = int(math.ceil(r / G))
+    return [(dj, di) for dj in range(-n, n + 1) for di in range(-n, n + 1) if math.hypot(dj, di) * G <= r + 1e-9]
+
+def dilate(mask, r):
+    out = np.zeros_like(mask)
+    for dj, di in disk(r):
+        sj = slice(max(0, dj), NY + min(0, dj)); tj = slice(max(0, -dj), NY + min(0, -dj))
+        si = slice(max(0, di), NX + min(0, di)); ti = slice(max(0, -di), NX + min(0, -di))
+        out[tj, ti] |= mask[sj, si]
+    return out
+
+def mark_line(li, net, a, c, half):
+    (ax, ay), (cx, cy) = a, c
+    x0, x1 = min(ax, cx) - half - G, max(ax, cx) + half + G
+    y0, y1 = min(ay, cy) - half - G, max(ay, cy) + half + G
+    i0, i1 = max(0, int(x0 / G)), min(NX - 1, int(x1 / G) + 1)
+    j0, j1 = max(0, int(y0 / G)), min(NY - 1, int(y1 / G) + 1)
+    px, py = xx[j0:j1 + 1, i0:i1 + 1], yy[j0:j1 + 1, i0:i1 + 1]
+    dx, dy = cx - ax, cy - ay; L2 = dx * dx + dy * dy
+    t = np.clip(((px - ax) * dx + (py - ay) * dy) / L2, 0, 1) if L2 > 0 else 0
+    d = np.hypot(px - (ax + t * dx), py - (ay + t * dy))
+    sub = owner[li][j0:j1 + 1, i0:i1 + 1]
+    sub[(d <= half) & (sub == -1)] = net
+
+mark_edge()
+pad_cells = {}                                       # (ref, num) -> (net, cells, layer indices)
+for fp in b.GetFootprints():
+    for p in fp.Pads():
+        cells = mark_pad(p)
+        lis = [li for li, L in enumerate(LAYERS) if p.IsOnLayer(L)]
+        pad_cells[(fp.GetReference(), p.GetNumber())] = (p.GetNetCode(), cells, lis)
+
+drill_bad = np.zeros((NY, NX), bool)
+for p in b.GetPads():
+    if p.GetDrillSize().x > 0:
+        q = p.GetPosition(); px, py = T(q.x) - OX, T(q.y) - OY
+        drill_bad |= np.hypot(xx - px, yy - py) <= T(p.GetDrillSize().x) / 2 + VIA_DRILL / 2 + 0.5 + MARGIN
+
+DIRS = [(0, 1, 1.0), (1, 0, 1.0), (0, -1, 1.0), (-1, 0, 1.0),
+        (1, 1, 1.414), (1, -1, 1.414), (-1, 1, 1.414), (-1, -1, 1.414)]
+LAYER_COST = [1.0, 1.6]                              # keep B.Cu mostly for the GND pour
+VIA_COST = 12.0
+
+def route_net(net, width):
+    half = width / 2
+    foreign = [(o != -1) & (o != net) for o in owner]
+    blocked = [dilate(f, half + CLR + MARGIN) for f in foreign]
+    via_bad = dilate(foreign[0], VIA_D / 2 + CLR + MARGIN) | dilate(foreign[1], VIA_D / 2 + CLR + MARGIN) | drill_bad
+    # own vias may not sit on SMD pads etc: also keep vias off any pad copper of this net that is single-layer
+    pads = [(k, v) for k, v in pad_cells.items() if v[0] == net]
+    # start tree at the first pad; connect the others nearest-first
+    tree = set()
+    def add_pad(v):
+        for (j, i) in v[1]:
+            for li in v[2]: tree.add((li, j, i))
+    add_pad(pads[0][1]); todo = [v for _, v in pads[1:]]
+    tracks, vias = [], []
+    while todo:
+        tj = np.array([[j, i] for (_, j, i) in tree])
+        todo.sort(key=lambda v: np.min(np.abs(tj - np.array(v[1][0])).sum(1)))
+        tgt_v = todo.pop(0)
+        target = {(li, j, i) for (j, i) in tgt_v[1] for li in tgt_v[2]}
+        if target & tree: add_pad(tgt_v); continue
+        free_t = {s for s in target if not blocked[s[0]][s[1], s[2]]}
+        if free_t: target = free_t
+        tc = np.array([[j, i] for (_, j, i) in target]).mean(0)
+        h = lambda j, i: math.hypot(j - tc[0], i - tc[1]) * 0.999
+        dist = {}; prev = {}; pq = []
+        seeds = [s for s in tree if not blocked[s[0]][s[1], s[2]]] or list(tree)
+        for s in seeds:
+            dist[s] = 0.0; heapq.heappush(pq, (h(s[1], s[2]), 0.0, s))
+        found = None
+        while pq:
+            f, g, s = heapq.heappop(pq)
+            if g > dist.get(s, 1e18): continue
+            if s in target: found = s; break
+            li, j, i = s
+            for dj, di, c in DIRS:
+                nj, ni = j + dj, i + di
+                if not (0 <= nj < NY and 0 <= ni < NX): continue
+                n = (li, nj, ni)
+                if blocked[li][nj, ni] and n not in target: continue
+                if dj and di and (blocked[li][j, ni] or blocked[li][nj, i]) and n not in target: continue
+                ng = g + c * LAYER_COST[li]
+                if ng < dist.get(n, 1e18):
+                    dist[n] = ng; prev[n] = s; heapq.heappush(pq, (ng + h(nj, ni), ng, n))
+            if not via_bad[j, i]:
+                n = (1 - li, j, i)
+                if not blocked[1 - li][j, i]:
+                    ng = g + VIA_COST
+                    if ng < dist.get(n, 1e18):
+                        dist[n] = ng; prev[n] = s; heapq.heappush(pq, (ng + h(j, i), ng, n))
+        if found is None:
+            return None
+        path = [found]
+        while path[-1] in prev: path.append(prev[path[-1]])
+        path.reverse()
+        # emit: straight runs per layer, vias at layer changes
+        run = [path[0]]
+        def flush(run):
+            if len(run) < 2: return
+            pts = [run[0]]
+            for a, c, d in zip(run, run[1:], run[2:]):
+                if (c[1] - a[1], c[2] - a[2]) != (d[1] - c[1], d[2] - c[2]): pts.append(c)
+            pts.append(run[-1])
+            for a, c in zip(pts, pts[1:]):
+                tracks.append((a[0], (a[2] * G, a[1] * G), (c[2] * G, c[1] * G), width))
+        for s in path[1:]:
+            if s[0] != run[-1][0]:
+                flush(run); vias.append((s[2] * G, s[1] * G)); run = [s]
+            else:
+                run.append(s)
+        flush(run)
+        for s in path: tree.add(s)
+        add_pad(tgt_v)
+        # mark new copper so later nets keep clear (same net may reuse it)
+        for (li, a, c, w) in tracks[-len(path):]:
+            pass
+    for (li, a, c, w) in tracks: mark_line(li, net, a, c, w / 2)
+    for (x, y) in vias:
+        for li in (0, 1): mark_line(li, net, (x, y), (x, y), VIA_D / 2)
+        drill_bad[np.hypot(xx - x, yy - y) <= VIA_DRILL + 0.5 + MARGIN] = True
+    return tracks, vias
+
+order = sorted([c for c in net_names if c != GND],
+               key=lambda c: (0 if net_names[c] in POWER else 1,
+                              sum(1 for v in pad_cells.values() if v[0] == c)))
+failed = []
+for code in order:
+    name = net_names[code]
+    w = POWER.get(name, SIG_W)
+    res = route_net(code, w)
+    if res is None and w > 0.5:
+        res = route_net(code, 0.5)
+    if res is None:
+        failed.append(name); continue
+    tracks, vias = res
+    ni = b.FindNet(name)
+    for (li, a, c, wd) in tracks:
+        if a == c: continue
+        t = pcbnew.PCB_TRACK(b); t.SetStart(V(*a)); t.SetEnd(V(*c)); t.SetWidth(M(wd))
+        t.SetLayer(LAYERS[li]); t.SetNet(ni); b.Add(t)
+    for (x, y) in vias:
+        v = pcbnew.PCB_VIA(b); v.SetPosition(V(x, y)); v.SetWidth(M(VIA_D)); v.SetDrill(M(VIA_DRILL))
+        v.SetNet(ni); b.Add(v)
+    print('routed %-12s w=%.2f  %3d segs %2d vias' % (name, w, len(tracks), len(vias)))
+
+# ------------------------------------------------------------------ GND: vias beside every SMD GND pad + stitching grid
+gnd = b.FindNet('/GND')
+via_free = ~(dilate((owner[0] != -1) & (owner[0] != GND), VIA_D / 2 + CLR + MARGIN) |
+             dilate((owner[1] != -1) & (owner[1] != GND), VIA_D / 2 + CLR + MARGIN) | drill_bad)
+placed = []
+def put_gnd_via(x, y):
+    v = pcbnew.PCB_VIA(b); v.SetPosition(V(x, y)); v.SetWidth(M(VIA_D)); v.SetDrill(M(VIA_DRILL))
+    v.SetNet(gnd); b.Add(v); placed.append((x, y))
+    for li in (0, 1): mark_line(li, GND, (x, y), (x, y), VIA_D / 2)
+    j, i = int(round(y / G)), int(round(x / G))
+    for dj, di in disk(VIA_D + 0.5):
+        if 0 <= j + dj < NY and 0 <= i + di < NX: via_free[j + dj, i + di] = False
+
+for (ref, num), (net, cells, lis) in pad_cells.items():
+    if net != GND or lis != [0]: continue
+    cj = np.mean([c[0] for c in cells]); ci = np.mean([c[1] for c in cells])
+    best = None
+    for r in np.arange(0.6, 2.6, 0.2):
+        for a in range(0, 360, 20):
+            j = int(round(cj + r / G * math.sin(math.radians(a)))); i = int(round(ci + r / G * math.cos(math.radians(a))))
+            if 0 <= j < NY and 0 <= i < NX and via_free[j, i]:
+                best = (i * G, j * G); break
+        if best: break
+    if best:
+        put_gnd_via(*best)
+        # short F.Cu stub from the pad to the via (the pour would usually do it; this makes it certain)
+        pj, pi = cells[len(cells) // 2]
+        t = pcbnew.PCB_TRACK(b); t.SetStart(V(pi * G, pj * G)); t.SetEnd(V(*best)); t.SetWidth(M(0.4))
+        t.SetLayer(pcbnew.F_Cu); t.SetNet(gnd); b.Add(t)
+    else:
+        print('no GND via near', ref, num)
+
+for y in np.arange(3.0, H - 2.0, 5.0):
+    for x in np.arange(3.0, W - 2.0, 5.0):
+        j, i = int(round(y / G)), int(round(x / G))
+        if 13.0 <= x <= 51.0 and 18.0 <= y <= 26.5: continue      # keep the back-side title text clear
+        if via_free[j, i] and (owner[0][j, i] == -1) and (owner[1][j, i] == -1):
+            put_gnd_via(x, y)
+
+# ------------------------------------------------------------------ GND pours on both layers
+for L in (pcbnew.F_Cu, pcbnew.B_Cu):
+    z = pcbnew.ZONE(b); z.SetLayer(L); z.SetNet(gnd)
+    z.SetLocalClearance(M(0.25)); z.SetMinThickness(M(0.25))
+    z.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
+    z.SetThermalReliefGap(M(0.3)); z.SetThermalReliefSpokeWidth(M(0.5))
+    z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+    o = z.Outline(); o.NewOutline()
+    for (x, y) in [(0, 0), (W, 0), (W, H), (0, H)]: o.Append(M(float(OX + x)), M(float(OY + y)))
+    b.Add(z)
+pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+
+pcbnew.SaveBoard(PCB, b)
+print('GND vias:', len(placed))
+print('FAILED:', failed if failed else 'none')

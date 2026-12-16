@@ -1,12 +1,12 @@
 # Gripper Wrist Controller: rev A
 
-This is the wrist board for a 3-finger gripper. One MG995 servo closes all three fingers through a push plate. The finger tool attaches to the wrist with **4 neodymium magnets that also carry power and signals**, so tools swap in seconds. The board handles power protection and switching, servo current sensing (grip force and contact), servo position feedback, a WS2812 status ring, a buzzer and a button. A **Glyph S3 Lucid** (ESP32-S3) on jumper wires controls everything.
+This is the wrist board for a 3-finger gripper. One MG995 servo closes all three fingers through a push plate. The finger tool attaches to the wrist with **4 neodymium magnets that also carry power and signals**, so tools swap in seconds. The board handles power protection and switching, servo current sensing (grip force and contact), servo position feedback, a WS2812 status ring, a buzzer and a button. A **Glyph S3 Lucid** (ESP32-S3) plugs into female-header sockets on the board and controls everything.
 
 ![top](docs/render_top.png)
 
 | | |
 |---|---|
-| Board | 64 × 46 mm, 2-layer FR-4, 1.6 mm, HASL, green; 4 × M3 holes at 57 × 39 mm |
+| Board | 64 × 70 mm, 2-layer FR-4, 1.6 mm, HASL, green; 4 × M3 holes at 57 × 63 mm |
 | Rules | 0.2 mm clearance, 0.25 mm signal / 0.8 mm power tracks, 0.3/0.6 mm vias, GND pour on both layers |
 | Checks | ERC 0, DRC 0 violations / 0 unconnected, schematic parity OK |
 | Fab files | [`gripper-wrist-pcb_gerbers.zip`](gripper-wrist-pcb_gerbers.zip): upload as-is to JLCPCB / PCBWay |
@@ -15,7 +15,7 @@ This is the wrist board for a 3-finger gripper. One MG995 servo closes all three
 
 ```
 DC jack 5V 2A ──► J1 ──┬─ D1 SMBJ5.0A TVS, C1 220µF, C3 1µF
-                       ├─► +5V: Glyph 5V (J7), LED ring (J5), buzzer, ACS712 VCC
+                       ├─► +5V: Glyph 5V (U1), LED ring (J5), buzzer, ACS712 VCC
                        └─► Q1 SI2323DS high-side switch ◄─ Q2 BC847 ◄─ PWR_EN (GPIO)
                                  │ +5V_SW
                                  ▼
@@ -34,22 +34,26 @@ DC jack 5V 2A ──► J1 ──┬─ D1 SMBJ5.0A TVS, C1 220µF, C3 1µF
 - **Status.** The WS2812 data line is shifted from 3.3 V to 5 V by the BSS138 (Q3). Bridge **JP1** to bypass the shifter if your ring accepts 3.3 V data directly. Keep the ring at about 20% brightness.
 - **Buzzer** is driven by a BC847 (Q4). The **button** uses the ESP32's internal pull-up.
 
-## J7: wiring to the Glyph S3 Lucid
+## U1: Glyph S3 Lucid socket
 
-These GPIOs are suggestions only; any free GPIO works because this is a jumper-wire link. The ADC signals must be on ADC1 (GPIO1–10). Check that none of these pins are used by the Lucid's LCD.
+The Glyph plugs into two female-header strips: a **1×16** row along the bottom edge and a **1×12** row facing the circuit. Cut both strips from the female headers you bought. The Glyph's **USB-C end points left**. The pad layout is PCBcupid's GD004 footprint, the same one used on the UGV controller. **Check that the Lucid's two pin rows match it before soldering the sockets.**
 
-| J7 pin | Signal | Glyph pin | Notes |
-|---|---|---|---|
-| 1 | 5V | 5V | Powers the Glyph from the adapter (USB can stay plugged in for programming) |
-| 2 | GND | GND | |
-| 3 | 3V3 | 3V3 | Reference for the level shifter |
-| 4 | PWM | GPIO18 | Servo PWM, 50 Hz (470 Ω series on board) |
-| 5 | FB | GPIO1 (ADC1) | Servo pot ÷2 |
-| 6 | ISNS | GPIO2 (ADC1) | ACS712 × 0.68 |
-| 7 | LED | GPIO14 | WS2812 data (3.3 V side) |
-| 8 | BUZ | GPIO15 | High = beep |
-| 9 | BTN | GPIO16 | `INPUT_PULLUP`, low = pressed |
-| 10 | EN | GPIO17 | High = servo/tool powered |
+Every signal goes to the 12-pin row (GPIO1–10, all ADC1). That keeps the Lucid's LCD/SPI pins (GPIO35–37) and the UART pins free.
+
+| Glyph pin | Signal | Notes |
+|---|---|---|
+| 5V (pad 19) | +5V | Powers the Glyph from the adapter (USB can stay plugged in for programming) |
+| 3V3 (pads 2, 3) | +3V3 | Reference for the WS2812 level shifter |
+| GND (pads 4, 16) | GND | |
+| GPIO10 (pad 20) | ISNS | ACS712 × 0.68, ADC |
+| GPIO8 (pad 22) | EN | High = servo/tool powered |
+| GPIO6 (pad 24) | BUZ | High = beep |
+| GPIO2 (pad 25) | LED | WS2812 data (3.3 V side) |
+| GPIO1 (pad 26) | PWM | Servo PWM, 50 Hz (470 Ω series on board) |
+| GPIO4 (pad 27) | FB | Servo pot ÷2, ADC |
+| GPIO5 (pad 28) | BTN | `INPUT_PULLUP`, low = pressed |
+
+GPIO7, GPIO9 and every pin on the 16-pin row except power are unused, which leaves room for expansion.
 
 ## Other connections
 
@@ -68,7 +72,7 @@ These GPIOs are suggestions only; any free GPIO works because this is a jumper-w
 
 - Every SMD part is 0805 or SOT-23 on the top side, with hand-solder pads.
 - Solder in this order: SOT-23 transistors → resistors and capacitors → D1 (stripe = cathode, on the +5V side) → headers → buzzer → C1/C2 (the + mark is the long leg).
-- Before plugging in the Glyph: power up with nothing connected and check 5 V on J7.1. Check that J4.1 reads 0 V, and reads 5 V only when EN is pulled to 3V3.
+- Before plugging in the Glyph: power up with the socket empty and check 5 V on the socket's 5V pin (pad 19). Check that J4.1 reads 0 V, and reads 5 V only when the socket's EN pin (GPIO8, pad 22) is pulled to 3V3.
 - **Footprint assumptions.** Check your parts against these before ordering:
   - C1/C2: 10 mm diameter, 5.0 mm lead pitch
   - BZ1: 12 mm active buzzer, 7.6 mm pin pitch
@@ -79,6 +83,7 @@ These GPIOs are suggestions only; any free GPIO works because this is a jumper-w
 | Path | Contents |
 |---|---|
 | `gripper-wrist-pcb.kicad_{pro,sch,pcb}` | KiCad 10 project |
+| `lib/` | Project library: Glyph S3 symbol, socket footprint, 3D placeholder |
 | `gerbers/`, `gripper-wrist-pcb_gerbers.zip` | Gerbers (F/B Cu, Mask, Silk, F Paste, Edge.Cuts) and Excellon drills (PTH / NPTH) |
 | `docs/` | Schematic PDF/SVG, BOM CSV, pick-and-place CSV, renders, layer SVGs, DRC/ERC reports |
 | `scripts/build_board.py` | Placement, outline, silkscreen, 2-layer grid router, GND pours/stitching (runs in KiCad's Python) |

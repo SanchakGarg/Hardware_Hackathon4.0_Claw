@@ -13,7 +13,7 @@ import pcbnew
 
 PCB = sys.argv[1]
 OX, OY = 100.0, 80.0                     # board origin on the KiCad page
-W, H, RC = 64.0, 46.0, 3.0               # board size, corner radius
+W, H, RC = 64.0, 70.0, 3.0               # board size, corner radius
 HOLES = [(3.5, 3.5), (W - 3.5, 3.5), (3.5, H - 3.5), (W - 3.5, H - 3.5)]
 
 M, T = pcbnew.FromMM, pcbnew.ToMM
@@ -26,8 +26,10 @@ PLACE = {
     'Q1': (29.0, 9.5, 0), 'R1': (29.0, 13.5, 0), 'Q2': (34.0, 14.0, 0), 'R2': (34.5, 18.5, 0), 'R3': (29.5, 18.5, 0),
     'J2': (38.5, 7.5, 0), 'C2': (48.0, 14.0, 0), 'C5': (57.0, 19.0, 90),
     'J4': (61.0, 11.0, 0), 'J6': (61.0, 25.0, 0),
-    # signal headers along the bottom edge
-    'J3': (9.5, 42.0, 90), 'J7': (19.66, 42.0, 90), 'J5': (47.6, 42.0, 90),
+    # ACS712 + LED ring headers between the circuit and the Glyph
+    'J3': (9.5, 39.5, 90), 'J5': (48.6, 39.5, 90),
+    # Glyph S3 Lucid in female headers (USB end = left); 12-pin row faces the circuit
+    'U1': (32.0, 57.0, 0),
     # current sense divider
     'R4': (10.5, 32.0, 90), 'R5': (14.0, 32.0, 90), 'C4': (17.5, 32.0, 90),
     # buzzer + driver
@@ -36,14 +38,13 @@ PLACE = {
     'R6': (45.0, 22.5, 0), 'R7': (45.0, 26.0, 0), 'R8': (50.0, 26.0, 90), 'C6': (53.5, 26.0, 90),
     # WS2812 level shifter
     'R9': (42.0, 33.5, 90), 'Q3': (46.0, 33.5, 0), 'R10': (50.0, 33.5, 90), 'R11': (53.5, 33.5, 90),
-    'JP1': (46.0, 37.0, 0),
+    'JP1': (44.5, 37.0, 0),
 }
 POWER = {'/+5V': 0.8, '/+5V_SW': 0.8, '/SERVO_5V': 0.8}
 SIG_W, CLR, VIA_D, VIA_DRILL, EDGE = 0.25, 0.2, 0.6, 0.3, 0.5
 
 # pin labels on the silkscreen, header ref -> labels for pin 1..n
 PIN_LABELS = {
-    'J7': ['5V', 'GND', '3V3', 'PWM', 'FB', 'ISNS', 'LED', 'BUZ', 'BTN', 'EN'],
     'J3': ['5V', 'OUT', 'GND'], 'J5': ['5V', 'DIN', 'GND'],
     'J4': ['5V', 'GND', 'PWM', 'FB'], 'J6': ['BTN', 'GND'],
 }
@@ -53,7 +54,7 @@ fps = {fp.GetReference(): fp for fp in b.GetFootprints()}
 
 # ------------------------------------------------------------------ clean slate
 junk = list(b.Zones()) + list(b.GetTracks()) + list(b.GetDrawings()) + \
-       [fps.pop(r) for r in [r for r in fps if r.startswith('H')]]
+       [fps.pop(r) for r in [r for r in fps if r.startswith('H') or r not in PLACE]]   # holes + parts dropped from the schematic
 for item in junk: b.Remove(item)
 
 # ------------------------------------------------------------------ rules (fab-house 2-layer)
@@ -69,6 +70,9 @@ for ref, (x, y, r) in PLACE.items():
     if fp.IsFlipped(): fp.Flip(fp.GetPosition(), False)
     rf = fp.Reference(); rf.SetTextSize(pcbnew.VECTOR2I(M(0.8), M(0.8))); rf.SetTextThickness(M(0.12))
     fp.Value().SetVisible(False)
+# J5 GND pin is boxed in by tracks on F.Cu (only one thermal spoke fits): connect it solid instead
+for p in fps['J5'].Pads():
+    if p.GetNumber() == '3': p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
 missing = set(fps) - set(PLACE)
 if missing: sys.exit('unplaced: %s' % sorted(missing))
 
@@ -78,12 +82,11 @@ REF_AT = {'C1': (10.5, 20.0), 'C2': (48.0, 20.0), 'BZ1': (28.0, 34.5), 'J1': (2.
           'R2': (37.4, 18.5), 'R3': (26.7, 18.5), 'C5': (57.0, 22.0), 'J4': (61.0, 8.6), 'J6': (61.0, 22.6),
           'R4': (10.5, 28.9), 'R5': (14.0, 28.9), 'C4': (17.5, 28.9), 'Q4': (40.3, 29.5), 'R12': (34.5, 34.0),
           'R6': (42.0, 22.5), 'R7': (42.0, 26.0), 'R8': (50.0, 22.9), 'C6': (53.5, 22.9),
-          'R9': (42.0, 30.4), 'Q3': (46.0, 30.8), 'R10': (50.0, 30.4), 'R11': (53.5, 30.4), 'JP1': (49.0, 37.0),
-          'J3': (12.0, 44.6), 'J7': (31.1, 44.6), 'J5': (50.1, 44.6)}
+          'R9': (42.0, 30.4), 'Q3': (46.0, 30.8), 'R10': (50.0, 30.4), 'R11': (53.5, 30.4), 'JP1': (47.2, 37.0)}
 for ref, (x, y) in REF_AT.items():
     t = fps[ref].Reference(); t.SetPosition(V(x, y)); t.SetTextAngleDegrees(0)
     t.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_CENTER)
-for ref in ('J3', 'J5', 'J7'):                    # header refs below the pins read as part labels; hide them
+for ref in ('J3', 'J5', 'U1'):                    # these carry their own silkscreen labels; hide the refs
     fps[ref].Reference().SetVisible(False)
 
 # mounting holes (board-only, so schematic parity stays clean)
@@ -133,8 +136,8 @@ def pad_xy(ref, num):
 for ref, labels in PIN_LABELS.items():
     for i, lab in enumerate(labels, 1):
         x, y = pad_xy(ref, i)
-        if PLACE[ref][2] == 90:                       # bottom-edge headers: label above each pin, reading upwards
-            text(lab, x, y - 1.7, 0.8, 90, align='L')
+        if PLACE[ref][2] == 90:                       # horizontal headers: label below each pin, reading upwards
+            text(lab, x, y + 1.9, 0.8, 90, align='R')
         else:                                         # right-edge headers: label left of each pin
             text(lab, x - 1.6, y, 0.8, 0, align='R')
 text('+5V', pad_xy('J1', 1)[0], pad_xy('J1', 1)[1] - 2.2, 0.8)
@@ -142,8 +145,15 @@ text('GND', pad_xy('J1', 2)[0], pad_xy('J1', 2)[1] + 2.2, 0.8)
 text('DC IN', 4.5, 19.9, 0.8)
 text('TO ACS712  IP+    IP-', 41.2, 4.6, 0.8)
 text('TOOL', 61.0, 21.2, 0.8)
-text('GLYPH S3', 31.1, 36.4, 0.8)
-text('BYPASS', 41.0, 37.0, 0.8)
+# Glyph socket: pin labels inside the module outline (visible with the module unplugged)
+for num, lab in {19: '5V', 20: 'ISNS', 22: 'EN', 24: 'BUZ', 25: 'LED', 26: 'PWM', 27: 'FB', 28: 'BTN'}.items():
+    x, y = pad_xy('U1', num); text(lab, x, y + 1.6, 0.8, 90, align='R')
+for num, lab in {2: '3V3', 3: '3V3', 4: 'GND', 16: 'GND'}.items():
+    x, y = pad_xy('U1', num); text(lab, x, y - 1.6, 0.8, 90, align='L')
+text('GLYPH S3 LUCID', 33.0, 56.2, 1.2, bold=True)
+text('plug in here  ·  USB end left', 33.0, 58.2, 0.8)
+text('< USB', 10.5, 50.2, 0.8)
+text('BYPASS', 40.0, 37.0, 0.8)
 
 text('GRIPPER WRIST', 3.0, 22.6, 1.3, bold=True, align='L')
 text('rev A  ·  tool changer', 3.0, 24.4, 0.8, align='L')
@@ -380,7 +390,7 @@ for (ref, num), (net, cells, lis) in pad_cells.items():
 for y in np.arange(3.0, H - 2.0, 5.0):
     for x in np.arange(3.0, W - 2.0, 5.0):
         j, i = int(round(y / G)), int(round(x / G))
-        if 13.0 <= x <= 51.0 and 18.0 <= y <= 26.5: continue      # keep the back-side title text clear
+        if 13.0 <= x <= 51.0 and H / 2 - 5 <= y <= H / 2 + 3.5: continue      # keep the back-side title text clear
         if via_free[j, i] and (owner[0][j, i] == -1) and (owner[1][j, i] == -1):
             put_gnd_via(x, y)
 

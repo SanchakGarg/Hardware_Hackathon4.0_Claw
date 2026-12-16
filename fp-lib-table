@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "gripper")(type "KiCad")(uri "${KIPRJMOD}/lib/gripper.pretty")(options "")(descr "Gripper wrist project footprints (Glyph S3)"))
+)

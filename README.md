@@ -64,26 +64,31 @@ GPIO7, GPIO9 and every pin on the 16-pin row except power are unused, which leav
 
 ## Other connections
 
+All four signal connectors (J3–J6) are **female sockets**, cut from the female header strips. Plug the **male** end of an M-F jumper into the board and the **female** end onto the ACS712's pins, or cut it and solder it to the ring, button or magnet wires. J1 and J2 are solder pads with 1.15 mm holes, which fit the red/black hookup wire (18–24 AWG).
+
 | Ref | What | Wiring |
 |---|---|---|
-| J1 | DC IN | Panel DC jack: centre (+) → `+5V` pad, sleeve → `GND` pad. Use the red/black hookup wire |
-| J2 | ACS712 loop | `IP+` pad → ACS712 screw terminal 1, ACS712 terminal 2 → `IP-` pad |
-| J3 | ACS712 | 5V · OUT · GND to the module's 3-pin header |
-| J4 | Tool port | 5V · GND · PWM · FB to the 4 wrist magnets (10 mm magnets for 5V/GND, 5 mm magnets for PWM/FB) |
-| J5 | LED ring | 5V · DIN · GND to the ring's JST lead |
-| J6 | Button | Round push button between BTN and GND |
+| J1 | DC IN (solder pads) | Panel DC jack: centre (+) → `+5V` pad, sleeve → `GND` pad, red/black hookup wire |
+| J2 | ACS712 loop (solder pads) | `IP+` pad → ACS712 screw terminal IP+, terminal IP− → `IP-` pad, red hookup wire. Both are on the 5V side; ground doesn't go through the sensor |
+| J3 | ACS712 (socket) | 3 M-F jumpers to the module's VCC · OUT · GND pins |
+| J4 | Tool port (socket) | 5V · GND · PWM · FB to the 4 wrist magnets (10 mm magnets for 5V/GND, 5 mm magnets for PWM/FB) |
+| J5 | LED ring (socket) | 5V · DIN · GND to the ring's JST lead |
+| J6 | Button (socket) | Round push button between BTN and GND |
+
+The back of the board has the same wiring table and GPIO map printed on the silkscreen.
 
 **Magnet contacts.** Don't solder onto the magnets: above about 80 °C they lose their magnetism. Clamp the stripped wire under the magnet in a printed pocket instead. Use keyed alignment pins so the tool can only attach one way round.
 
 ## Assembly notes
 
 - Every SMD part is 0805 or SOT-23 on the top side, with hand-solder pads.
-- Solder in this order: SOT-23 transistors → resistors and capacitors → D1 (stripe = cathode, on the +5V side) → headers → buzzer → C1/C2 (the + mark is the long leg).
+- Solder in this order: SOT-23 transistors → resistors and capacitors → D1 (stripe = cathode, on the +5V side) → female sockets → buzzer → C1/C2 (the + mark is the long leg).
 - Before plugging in the Glyph: power up with the socket empty and check 5 V on the socket's 5V pin (pad 19). Check that J4.1 reads 0 V, and reads 5 V only when the socket's EN pin (GPIO8, pad 22) is pulled to 3V3.
-- **Footprint assumptions.** Check your parts against these before ordering:
-  - C1/C2: 10 mm diameter, 5.0 mm lead pitch
-  - BZ1: 12 mm active buzzer, 7.6 mm pin pitch
-  - 1 µF: 0805
+- **Footprints vs. the parts ordered.** Packages the store lists are used as listed: 0805 resistors, SOT-23 SI2323DS / BC847BT1G / BSS138K, SMB SMBJ5.0A. Parts the store doesn't give a size for use the standard one:
+  - 1 µF: 0805, like the store's other SMD passives (an 0603 also solders on these pads)
+  - C1/C2 220 µF 50 V: 10 mm radial, 5.0 mm pitch (an 8 mm can fits with its legs bent out)
+  - BZ1: 12 mm buzzer, 7.6 mm pin pitch
+  - Female headers: 28 pins for the Glyph socket + 12 for J3–J6 = 40. Male headers: 28 for the Glyph's own pins
 
 ## Files
 

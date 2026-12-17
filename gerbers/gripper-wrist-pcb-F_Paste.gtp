@@ -1,12 +1,12 @@
 %TF.GenerationSoftware,KiCad,Pcbnew,10.0.7*%
-%TF.CreationDate,2026-12-17T10:38:11+05:30*%
+%TF.CreationDate,2026-12-17T11:11:04+05:30*%
 %TF.ProjectId,gripper-wrist-pcb,67726970-7065-4722-9d77-726973742d70,rev?*%
 %TF.SameCoordinates,Original*%
 %TF.FileFunction,Paste,Top*%
 %TF.FilePolarity,Positive*%
 %FSLAX46Y46*%
 G04 Gerber Fmt 4.6, Leading zero omitted, Abs format (unit mm)*
-G04 Created by KiCad (PCBNEW 10.0.7) date 2026-12-17 10:38:11*
+G04 Created by KiCad (PCBNEW 10.0.7) date 2026-12-17 11:11:04*
 %MOMM*%
 %LPD*%
 G01*
@@ -84,8 +84,8 @@ X138437500Y-109500000D03*
 %TD*%
 D13*
 %TO.C,C5*%
-X157000000Y-100037500D03*
-X157000000Y-97962500D03*
+X157000000Y-103037500D03*
+X157000000Y-100962500D03*
 %TD*%
 D12*
 %TO.C,R6*%

@@ -24,7 +24,7 @@ PLACE = {
     # power path along the top edge: DC in -> TVS/bulk -> P-FET switch -> ACS712 loop -> servo bulk -> tool header
     'J1': (4.5, 10.5, 270), 'C1': (10.5, 14.0, 0), 'D1': (21.0, 13.5, 90), 'C3': (24.5, 13.5, 90),
     'Q1': (29.0, 9.5, 0), 'R1': (29.0, 13.5, 0), 'Q2': (34.0, 14.0, 0), 'R2': (34.5, 18.5, 0), 'R3': (29.5, 18.5, 0),
-    'J2': (38.5, 7.5, 0), 'C2': (48.0, 14.0, 0), 'C5': (57.0, 19.0, 90),
+    'J2': (38.5, 7.5, 0), 'C2': (48.0, 14.0, 0), 'C5': (57.0, 22.0, 90),
     'J4': (61.0, 11.0, 0), 'J6': (61.0, 25.0, 0),
     # ACS712 + LED ring headers between the circuit and the Glyph
     'J3': (9.5, 39.5, 90), 'J5': (48.6, 39.5, 90),
@@ -59,16 +59,41 @@ junk = list(b.Zones()) + list(b.GetTracks()) + list(b.GetDrawings()) + \
        [fps.pop(r) for r in [r for r in fps if r.startswith('H') or r not in PLACE]]   # holes + parts dropped from the schematic
 for item in junk: b.Remove(item)
 
-# refresh U1 from the project library: the Glyph S3 Lucid sits display-up (flipped), so its pad rows are mirrored
-old = fps['U1']
-new = pcbnew.FootprintLoad(os.path.join(os.path.dirname(os.path.abspath(PCB)), 'lib', 'gripper.pretty'), 'Glyph_S3_GD004')
-new.SetFPID(old.GetFPID()); new.SetReference('U1'); new.SetValue(old.GetValue())
-new.SetPath(old.GetPath()); new.SetSheetname(old.GetSheetname()); new.SetSheetfile(old.GetSheetfile())
-nets = {p.GetNumber(): p.GetNet() for p in old.Pads()}
-b.Remove(old); b.Add(new); fps['U1'] = new
-for p in new.Pads(): p.SetNet(nets[p.GetNumber()])
-for f in old.GetFields():                          # keep schematic fields (Datasheet, Description...) for parity
-    if f.GetText() and new.HasField(f.GetName()): new.GetField(f.GetName()).SetText(f.GetText())
+# refresh footprints from their libraries: U1 always (project library, mirrored for the display-up Lucid),
+# and any part whose footprint was changed in the schematic (Update PCB doesn't swap footprints by itself)
+import re
+SCH = PCB[:-len('.kicad_pcb')] + '.kicad_sch'
+sch_fp = {}
+for blk in re.split(r'\n\t\(symbol\n', open(SCH).read())[1:]:
+    r = re.search(r'\(property "Reference" "([^"]+)"', blk); f = re.search(r'\(property "Footprint" "([^"]*)"', blk)
+    if r and f and f.group(1): sch_fp[r.group(1)] = f.group(1)
+FP_DIR = '/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints'
+FP_IO = pcbnew.PCB_IO_MGR.FindPlugin(pcbnew.PCB_IO_MGR.KICAD_SEXP)   # one loader, reused (avoids a SWIG lifetime bug)
+def fp_load(path, name): return FP_IO.FootprintLoad(path, name)
+def lib_path(nick):
+    return os.path.join(os.path.dirname(os.path.abspath(PCB)), 'lib', 'gripper.pretty') if nick == 'gripper' \
+        else os.path.join(FP_DIR, nick + '.pretty')
+# load every replacement first, then swap; keep the removed footprints referenced so Python doesn't free them
+swaps = []
+for ref in list(fps):
+    want = sch_fp.get(ref)
+    if not want or (ref != 'U1' and str(fps[ref].GetFPID().GetUniStringLibId()) == want): continue
+    nick, name = want.split(':')
+    swaps.append((ref, want, nick, name, fp_load(lib_path(nick), name)))
+removed = []
+for ref, want, nick, name, new in swaps:
+    old = fps[ref]
+    new.SetFPID(pcbnew.LIB_ID(nick, name)); new.SetReference(ref); new.SetValue(old.GetValue())
+    new.SetPath(old.GetPath()); new.SetSheetname(old.GetSheetname()); new.SetSheetfile(old.GetSheetfile())
+    nets = {p.GetNumber(): p.GetNet() for p in old.Pads()}
+    for f in old.GetFields():                      # keep schematic fields (Datasheet, Description...) for parity
+        if f.GetText() and new.HasField(f.GetName()): new.GetField(f.GetName()).SetText(f.GetText())
+    new.SetExcludedFromBOM(old.IsExcludedFromBOM()); new.SetExcludedFromPosFiles(old.IsExcludedFromPosFiles())
+    new.SetDNP(old.IsDNP())
+    b.Remove(old); removed.append(old); b.Add(new); fps[ref] = new
+    for p in new.Pads():
+        if p.GetNumber() in nets: p.SetNet(nets[p.GetNumber()])
+    if ref != 'U1': print('footprint swapped:', ref, '->', want)
 
 # ------------------------------------------------------------------ rules (fab-house 2-layer)
 ds = b.GetDesignSettings()
@@ -93,19 +118,19 @@ if missing: sys.exit('unplaced: %s' % sorted(missing))
 # reference text positions that would otherwise land on pads or other parts
 REF_AT = {'C1': (10.5, 20.0), 'C2': (48.0, 20.0), 'BZ1': (28.0, 34.5), 'J1': (2.1, 13.2), 'J2': (41.2, 10.2),
           'D1': (19.0, 18.8), 'C3': (24.5, 17.0), 'Q1': (31.8, 9.5), 'R1': (26.2, 13.5), 'Q2': (36.8, 14.0),
-          'R2': (37.4, 18.5), 'R3': (26.7, 18.5), 'C5': (57.0, 22.0), 'J4': (61.0, 8.6), 'J6': (61.0, 22.6),
+          'R2': (37.4, 18.5), 'R3': (26.7, 18.5), 'C5': (55.0, 22.0), 'J4': (61.0, 8.6), 'J6': (61.0, 22.6),
           'R4': (10.5, 28.9), 'R5': (14.0, 28.9), 'C4': (17.5, 28.9), 'Q4': (40.3, 29.5), 'R12': (34.5, 34.0),
           'R6': (42.0, 22.5), 'R7': (42.0, 26.0), 'R8': (50.0, 22.9), 'C6': (53.5, 22.9),
-          'R9': (42.0, 30.4), 'Q3': (46.0, 30.8), 'R10': (50.0, 30.4), 'R11': (53.5, 30.4), 'JP1': (47.2, 37.0)}
+          'R9': (42.0, 30.4), 'Q3': (46.0, 30.8), 'R10': (50.0, 30.4), 'R11': (53.5, 30.4), 'JP1': (44.5, 38.9)}
 for ref, (x, y) in REF_AT.items():
     t = fps[ref].Reference(); t.SetPosition(V(x, y)); t.SetTextAngleDegrees(0)
     t.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_CENTER)
-for ref in ('J3', 'J5', 'U1'):                    # these carry their own silkscreen labels; hide the refs
+for ref in ('J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'U1'):   # named in their silkscreen badges instead
     fps[ref].Reference().SetVisible(False)
 
 # mounting holes (board-only, so schematic parity stays clean)
 for i, (x, y) in enumerate(HOLES, 1):
-    lib = pcbnew.FootprintLoad('/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints/MountingHole.pretty',
+    lib = fp_load(os.path.join(FP_DIR, 'MountingHole.pretty'),
                                'MountingHole_3.2mm_M3')
     lib.SetReference('H%d' % i); lib.SetPosition(V(x, y))
     lib.SetBoardOnly(True); lib.SetExcludedFromBOM(True); lib.SetExcludedFromPosFiles(True)
@@ -132,14 +157,21 @@ arc(pcbnew.Edge_Cuts, None, (0, RC), (k, k), (RC, 0), 0.1)
 # ------------------------------------------------------------------ silkscreen
 FS, BS = pcbnew.F_SilkS, pcbnew.B_SilkS
 
-def text(s, x, y, h=1.0, rot=0, layer=FS, bold=False, align='C'):
+S = 0.8                                              # standard silkscreen text height
+
+def text(s, x, y, h=S, rot=0, layer=FS, bold=False, align='C', knock=False, italic=False):
     t = pcbnew.PCB_TEXT(b); t.SetText(s); t.SetLayer(layer); t.SetPosition(V(x, y))
     t.SetTextSize(pcbnew.VECTOR2I(M(h), M(h))); t.SetTextThickness(M(h * (0.2 if bold else 0.15)))
-    t.SetTextAngleDegrees(rot)
+    t.SetTextAngleDegrees(rot); t.SetItalic(italic)
     t.SetHorizJustify({'C': pcbnew.GR_TEXT_H_ALIGN_CENTER, 'L': pcbnew.GR_TEXT_H_ALIGN_LEFT,
                        'R': pcbnew.GR_TEXT_H_ALIGN_RIGHT}[align])
     if layer == BS: t.SetMirrored(True)
+    if knock: t.SetIsKnockout(True)
     b.Add(t)
+
+def btext(s, xb, y, h=S, bold=False, align='L'):
+    """Back-side text placed as seen from the back (xb measured from the board's right edge in top view)."""
+    text(s, W - xb, y, h, 0, BS, bold, align)
 
 def pad_xy(ref, num):
     for p in fps[ref].Pads():
@@ -147,34 +179,74 @@ def pad_xy(ref, num):
             q = p.GetPosition(); return T(q.x) - OX, T(q.y) - OY
     raise KeyError((ref, num))
 
+def badge(s, x, y, h=S):                             # connector name, knocked out of a solid silk block
+    text(s, x, y, h, bold=True, knock=True)
+
+# ---- connectors: a badge with the connector's name + every pin named
 for ref, labels in PIN_LABELS.items():
     for i, lab in enumerate(labels, 1):
         x, y = pad_xy(ref, i)
-        if PLACE[ref][2] == 90:                       # horizontal headers: label below each pin, reading upwards
-            text(lab, x, y + 1.9, 0.8, 90, align='R')
-        else:                                         # right-edge headers: label left of each pin
-            text(lab, x - 1.6, y, 0.8, 0, align='R')
-text('+5V', pad_xy('J1', 1)[0], pad_xy('J1', 1)[1] - 2.2, 0.8)
-text('GND', pad_xy('J1', 2)[0], pad_xy('J1', 2)[1] + 2.2, 0.8)
-text('DC IN', 4.5, 19.9, 0.8)
-text('TO ACS712  IP+    IP-', 41.2, 4.6, 0.8)
-text('TOOL', 61.0, 21.2, 0.8)
-# Glyph socket: pin labels inside the module outline (visible with the module unplugged)
-for num, lab in {19: '5V', 20: 'ISNS', 22: 'EN', 24: 'BUZ', 25: 'LED', 26: 'PWM', 27: 'FB', 28: 'BTN'}.items():
-    x, y = pad_xy('U1', num); text(lab, x, y - 1.6, 0.8, 90, align='L')
-for num, lab in {2: '3V3', 3: '3V3', 4: 'GND', 16: 'GND'}.items():
-    x, y = pad_xy('U1', num); text(lab, x, y + 1.6, 0.8, 90, align='R')
-text('GLYPH S3 LUCID', 33.0, 56.2, 1.2, bold=True)
-text('DISPLAY UP  ·  USB end left', 33.0, 58.2, 0.8)
-text('< USB', 10.5, 50.2, 0.8)
-text('BYPASS', 40.0, 37.0, 0.8)
+        if PLACE[ref][2] == 90:                       # horizontal rows: name under each pin, reading upwards
+            text(lab, x, y + 2.0, S, 90, align='R')
+        else:                                         # right-edge rows: name left of each pin
+            text(lab, x - 1.9, y, S, 0, align='R')
+def row_mid(ref, n): return (sum(pad_xy(ref, i)[0] for i in range(1, n + 1)) / n, pad_xy(ref, 1)[1])
+x, y = row_mid('J3', 3); badge('J3  ACS712', x, y - 2.6)
+x, y = row_mid('J5', 3); badge('J5  LED RING', x, y - 2.6)
+badge('J4  TOOL', 61.0, pad_xy('J4', 4)[1] + 2.4)
+badge('J6  BTN', 61.0, pad_xy('J6', 2)[1] + 2.3)
+(x1, y1), (x2, y2) = pad_xy('J1', 1), pad_xy('J1', 2)
+text('+5V', x1, y1 - 2.0); text('GND', x2, y2 + 2.0); badge('J1  DC IN', x2, y2 + 4.0)
+(x1, y1), (x2, y2) = pad_xy('J2', 1), pad_xy('J2', 2)
+text('IP+', x1, y1 - 2.2); text('IP-', x2, y2 - 2.2); badge('J2  ACS712 LOOP', (x1 + x2) / 2, y1 - 4.2)
+text('BYPASS', 40.0, 37.0)
 
-text('GRIPPER WRIST', 3.0, 22.6, 1.3, bold=True, align='L')
-text('rev A  ·  tool changer', 3.0, 24.4, 0.8, align='L')
-text('5V 2A  ·  EN = servo on', 3.0, 25.8, 0.8, align='L')
-text('GRIPPER WRIST rev A', W / 2, H / 2 - 3, 1.6, layer=BS, bold=True)
-text('MG995 tool port  ·  ACS712 force sense  ·  WS2812 status', W / 2, H / 2, 0.8, layer=BS)
-text('2026-12', W / 2, H / 2 + 2, 0.8, layer=BS)
+# ---- Glyph socket: pin names inside the module outline (readable with the module unplugged)
+for num, lab in {19: '5V', 20: 'ISNS', 22: 'EN', 24: 'BUZ', 25: 'LED', 26: 'PWM', 27: 'FB', 28: 'BTN'}.items():
+    x, y = pad_xy('U1', num); text(lab, x, y - 1.6, S, 90, align='L')
+for num, lab in {2: '3V3', 3: '3V3', 4: 'GND', 16: 'GND'}.items():
+    x, y = pad_xy('U1', num); text(lab, x, y + 1.6, S, 90, align='R')
+badge('GLYPH S3 LUCID', 33.0, 56.4, 1.2)
+text('display up  ·  USB-C to the left', 33.0, 58.6, italic=True)
+text('<< USB-C', 10.0, 50.2)
+
+# ---- section captions
+text('SERVO SWITCH', 31.5, 5.6, italic=True)
+text('CURRENT SENSE', 14.0, 27.4, italic=True)
+text('LEVEL SHIFT', 48.5, 28.9, italic=True)
+
+# ---- title
+text('GRIPPER WRIST', 3.0, 22.8, 1.5, bold=True, align='L')
+text('tool-changer controller', 3.0, 24.6, align='L')
+text('rev A  ·  5V 2A', 3.0, 26.0, align='L')
+
+# ---- back: title, logo and a wiring / GPIO guide (the inside of the Glyph footprint is empty on this side)
+btext('GRIPPER WRIST', W / 2, 31.4, 1.6, bold=True, align='C')
+btext('magnetic tool-changer controller  ·  rev A', W / 2, 33.6, align='C')
+def logo(cx, cy, r=1.3, layer=BS, w=0.3):            # palm + three two-joint fingers at 120 deg
+    c = pcbnew.PCB_SHAPE(b); c.SetShape(pcbnew.SHAPE_T_CIRCLE); c.SetLayer(layer); c.SetWidth(M(w))
+    c.SetCenter(V(cx, cy)); c.SetEnd(V(cx + r, cy)); b.Add(c)
+    for a0 in (-90, 30, 150):
+        a = math.radians(a0); p0 = (cx + r * math.cos(a), cy + r * math.sin(a))
+        p1 = (cx + 2.6 * r * math.cos(a), cy + 2.6 * r * math.sin(a))
+        a2 = a + math.radians(35); p2 = (p1[0] + 1.2 * r * math.cos(a2), p1[1] + 1.2 * r * math.sin(a2))
+        seg(layer, p0, p1, w); seg(layer, p1, p2, w)
+logo(W / 2, 39.6)
+
+gy = 50.0; LH = 1.45
+btext('WIRING', 6.0, gy, 1.0, bold=True)
+for k, (j, what, pins) in enumerate([('J1', 'DC jack', '+5V  GND'),
+                                     ('J2', 'ACS712 screw terminals', 'IP+  IP-'),
+                                     ('J3', 'ACS712 header', 'VCC  OUT  GND'),
+                                     ('J4', 'wrist magnets', '5V  GND  PWM  FB'),
+                                     ('J5', 'LED ring', '5V  DIN  GND'),
+                                     ('J6', 'push button', 'BTN  GND')], 1):
+    btext(j, 6.0, gy + k * LH); btext(what, 9.5, gy + k * LH); btext(pins, 26.0, gy + k * LH)
+btext('GLYPH GPIO', 41.0, gy, 1.0, bold=True)
+for k, (g, what) in enumerate([('1', 'servo PWM'), ('2', 'LED data'), ('4', 'servo FB'), ('5', 'button'),
+                               ('6', 'buzzer'), ('8', 'servo EN'), ('10', 'current')], 1):
+    btext('GPIO' + g, 41.0, gy + k * LH * 0.88); btext(what, 49.0, gy + k * LH * 0.88)
+btext('!  never connect USB-C and the 5V adapter at the same time', W / 2, 63.4, align='C')
 
 # ================================================================== router
 G = 0.2                                              # grid pitch

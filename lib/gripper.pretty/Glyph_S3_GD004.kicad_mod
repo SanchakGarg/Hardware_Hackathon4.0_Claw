@@ -277,9 +277,9 @@
     (uuid "2cff0a5d-84d1-41b8-b711-ccb8c5a32a73")
   )
 
-	(model "${KIPRJMOD}/lib/3d/Glyph_S3_placeholder.step"
-		(offset (xyz 0 0 12.6))
+	(model "${KIPRJMOD}/lib/3d/Glyph_S3_Lucid_flipped.wrl"
+		(offset (xyz 0 0 0))
 		(scale (xyz 1 1 1))
-		(rotate (xyz 180 0 0))
+		(rotate (xyz 0 0 0))
 	)
 )

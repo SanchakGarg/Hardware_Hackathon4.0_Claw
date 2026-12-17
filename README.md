@@ -85,7 +85,7 @@ GPIO7, GPIO9 and every pin on the 16-pin row except power are unused, which leav
 | Path | Contents |
 |---|---|
 | `gripper-wrist-pcb.kicad_{pro,sch,pcb}` | KiCad 10 project |
-| `lib/` | Project library: Glyph S3 symbol, socket footprint, 3D placeholder |
+| `lib/` | Project library: Glyph S3 symbol, socket footprint, illustrative 3D model of the display-up Lucid in its sockets (`scripts/make_glyph_wrl.py`) |
 | `gerbers/`, `gripper-wrist-pcb_gerbers.zip` | Gerbers (F/B Cu, Mask, Silk, F Paste, Edge.Cuts) and Excellon drills (PTH / NPTH) |
 | `docs/` | Schematic PDF/SVG, BOM CSV, pick-and-place CSV, renders, layer SVGs, DRC/ERC reports |
 | `scripts/build_board.py` | Placement, outline, silkscreen, 2-layer grid router, GND vias/pours (runs in KiCad's Python) |

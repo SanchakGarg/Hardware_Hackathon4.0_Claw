@@ -270,6 +270,45 @@ def route_net(net, width):
     foreign = [(o != -1) & (o != net) for o in owner]
     blocked = [dilate(f, half + CLR + MARGIN) for f in foreign]
     via_bad = dilate(foreign[0], VIA_D / 2 + CLR + MARGIN) | dilate(foreign[1], VIA_D / 2 + CLR + MARGIN) | drill_bad
+
+    # ---- path straightening: the grid A* path is a staircase wherever the ideal line isn't 0/45/90 deg.
+    # Greedily replace it with the longest clear 1- or 2-segment octilinear (0/45/90 deg) hops.
+    def seg_cells(a, c):
+        sj, si = int(np.sign(c[0] - a[0])), int(np.sign(c[1] - a[1]))
+        n = max(abs(c[0] - a[0]), abs(c[1] - a[1]))
+        return [(a[0] + k * sj, a[1] + k * si) for k in range(n + 1)]
+    def seg_clear(li, a, c, ok):
+        bl = blocked[li]; prev = None
+        for cell in seg_cells(a, c):
+            if bl[cell] and cell not in ok: return False
+            if prev and prev[0] != cell[0] and prev[1] != cell[1]:          # diagonal step: both corners clear
+                for q in ((prev[0], cell[1]), (cell[0], prev[1])):
+                    if bl[q] and q not in ok: return False
+            prev = cell
+        return True
+    def octi(li, a, c, ok):
+        dj, di = c[0] - a[0], c[1] - a[1]
+        if dj == 0 or di == 0 or abs(dj) == abs(di):
+            return [a, c] if seg_clear(li, a, c, ok) else None
+        m = min(abs(dj), abs(di)); sj, si = int(np.sign(dj)), int(np.sign(di))
+        for mid in ((a[0] + sj * m, a[1] + si * m), (c[0] - sj * m, c[1] - si * m)):
+            if seg_clear(li, a, mid, ok) and seg_clear(li, mid, c, ok): return [a, mid, c]
+        return None
+    def smooth(li, cells):
+        ok = set(cells); out = [cells[0]]; k = 0; n = len(cells)
+        while k < n - 1:
+            for j in range(n - 1, k, -1):
+                hop = octi(li, cells[k], cells[j], ok)
+                if hop: out += hop[1:]; k = j; break
+            else:
+                out.append(cells[k + 1]); k += 1
+        pts = [out[0]]                                                   # drop collinear points
+        d = lambda a, c: (int(np.sign(c[0] - a[0])), int(np.sign(c[1] - a[1])))
+        for a, c, e in zip(out, out[1:], out[2:]):
+            if d(a, c) != d(c, e): pts.append(c)
+        pts.append(out[-1])
+        return pts
+
     # own vias may not sit on SMD pads etc: also keep vias off any pad copper of this net that is single-layer
     pads = [(k, v) for k, v in pad_cells.items() if v[0] == net]
     # start tree at the first pad; connect the others nearest-first
@@ -322,20 +361,19 @@ def route_net(net, width):
         # emit: straight runs per layer, vias at layer changes
         run = [path[0]]
         def flush(run):
-            if len(run) < 2: return
-            pts = [run[0]]
-            for a, c, d in zip(run, run[1:], run[2:]):
-                if (c[1] - a[1], c[2] - a[2]) != (d[1] - c[1], d[2] - c[2]): pts.append(c)
-            pts.append(run[-1])
+            if len(run) < 2:
+                tree.add(run[0]); return
+            li = run[0][0]
+            pts = smooth(li, [(s[1], s[2]) for s in run])
             for a, c in zip(pts, pts[1:]):
-                tracks.append((a[0], (a[2] * G, a[1] * G), (c[2] * G, c[1] * G), width))
+                tracks.append((li, (a[1] * G, a[0] * G), (c[1] * G, c[0] * G), width))
+                for (j, i) in seg_cells(a, c): tree.add((li, j, i))
         for s in path[1:]:
             if s[0] != run[-1][0]:
                 flush(run); vias.append((s[2] * G, s[1] * G)); run = [s]
             else:
                 run.append(s)
         flush(run)
-        for s in path: tree.add(s)
         add_pad(tgt_v)
         # mark new copper so later nets keep clear (same net may reuse it)
         for (li, a, c, w) in tracks[-len(path):]:

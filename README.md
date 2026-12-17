@@ -7,9 +7,9 @@ This is the wrist board for a 3-finger gripper. One MG995 servo closes all three
 | | |
 |---|---|
 | Board | 64 × 70 mm, 2-layer FR-4, 1.6 mm, HASL, green; 4 × M3 holes at 57 × 63 mm |
-| Rules | Fab limits: track ≥ 0.25 mm, gap ≥ 0.254 mm, drill ≥ 0.356 mm, via OD ≥ 0.71 mm. Board uses 0.3 mm gap, 0.3 mm signal / 0.8 mm power tracks, 0.8 mm vias with 0.4 mm drill, GND pour on both layers, one GND via beside each SMD ground pad (no stitching grid) |
+| Rules | Lion Circuits template (2 layer, 1.6 mm FR4, 35 µm Cu, HAL, green mask / white silk), tightened to your fab limits (track ≥ 0.25 mm, gap ≥ 0.254 mm, drill ≥ 0.356 mm, via OD ≥ 0.71 mm). Board uses Lion's standard sizes: 12 mil (0.3048 mm) signal / 32 mil (0.8128 mm) power tracks, 12 mil gaps, 32/16 mil vias (0.8128/0.4064 mm), 0.5 mm pour clearance, GND pour on both layers, one GND via beside each SMD ground pad |
 | Checks | ERC 0, DRC 0 violations / 0 unconnected, schematic parity OK |
-| Fab files | [`gripper-wrist-pcb_gerbers.zip`](gripper-wrist-pcb_gerbers.zip): upload as-is to JLCPCB / PCBWay |
+| Fab files | [`gripper-wrist-pcb_gerbers.zip`](gripper-wrist-pcb_gerbers.zip): Gerbers per the Lion Circuits template plot settings (KiCad `.gbr` names, X2, job file with stackup, both paste layers) + Excellon PTH/NPTH drills. Upload as-is |
 
 ## How it works
 

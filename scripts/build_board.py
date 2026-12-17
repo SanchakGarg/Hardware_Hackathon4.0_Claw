@@ -40,9 +40,11 @@ PLACE = {
     'R9': (42.0, 33.5, 90), 'Q3': (46.0, 33.5, 0), 'R10': (50.0, 33.5, 90), 'R11': (53.5, 33.5, 90),
     'JP1': (44.5, 37.0, 0),
 }
-POWER = {'/+5V': 0.8, '/+5V_SW': 0.8, '/SERVO_5V': 0.8}
-# fab limits: track >= 0.25, gap >= 0.254, drill >= 0.356, via OD >= 0.71 (we stay a little above each)
-SIG_W, CLR, VIA_D, VIA_DRILL, EDGE = 0.3, 0.3, 0.8, 0.4, 0.5
+POWER = {'/+5V': 0.8128, '/+5V_SW': 0.8128, '/SERVO_5V': 0.8128}
+# Lion Circuits template sizes (12 mil signal, 32 mil power, 32/16 mil vias, 12 mil gap), all above the fab limits
+# (track >= 0.25, gap >= 0.254, drill >= 0.356, via OD >= 0.71)
+SIG_W, CLR, VIA_D, VIA_DRILL, EDGE = 0.3048, 0.3048, 0.8128, 0.4064, 0.5
+ZONE_CLR = 0.5                           # Lion template default zone clearance
 FAB_TRACK, FAB_GAP, FAB_DRILL, FAB_VIA = 0.25, 0.254, 0.356, 0.71
 
 # pin labels on the silkscreen, header ref -> labels for pin 1..n
@@ -95,10 +97,15 @@ for ref, want, nick, name, new in swaps:
         if p.GetNumber() in nets: p.SetNet(nets[p.GetNumber()])
     if ref != 'U1': print('footprint swapped:', ref, '->', want)
 
+tb = b.GetTitleBlock()
+tb.SetTitle('Gripper Wrist Controller'); tb.SetRevision('A'); tb.SetDate('2026-12-17')
+tb.SetComment(0, 'Fab: Lion Circuits template - 2 layer, 1.6 mm FR4, 35 um Cu, HAL, green mask / white silk')
+b.SetTitleBlock(tb)
+
 # ------------------------------------------------------------------ rules (fab-house 2-layer)
 ds = b.GetDesignSettings()
 ds.m_TrackMinWidth = M(FAB_TRACK); ds.m_ViasMinSize = M(FAB_VIA); ds.m_MinThroughDrill = M(FAB_DRILL)
-ds.m_CopperEdgeClearance = M(EDGE); ds.m_HoleClearance = M(0.25); ds.m_HoleToHoleMin = M(0.5)
+ds.m_CopperEdgeClearance = M(EDGE); ds.m_HoleClearance = M(0.3048); ds.m_HoleToHoleMin = M(0.5)
 ds.m_MinClearance = M(FAB_GAP)
 
 # ------------------------------------------------------------------ place footprints
@@ -112,12 +119,15 @@ for ref, (x, y, r) in PLACE.items():
 for ref, num in (('J5', '3'),):
     for p in fps[ref].Pads():
         if p.GetNumber() == num: p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+# JP1's two pads are 0.30 mm apart by design (solder jumper): above the 0.254 mm fab minimum, below the 12 mil
+# netclass gap, so it gets a local clearance override
+for p in fps['JP1'].Pads(): p.SetLocalClearance(M(FAB_GAP))
 missing = set(fps) - set(PLACE)
 if missing: sys.exit('unplaced: %s' % sorted(missing))
 
 # reference text positions that would otherwise land on pads or other parts
 REF_AT = {'C1': (10.5, 20.0), 'C2': (48.0, 20.0), 'BZ1': (28.0, 34.5), 'J1': (2.1, 13.2), 'J2': (41.2, 10.2),
-          'D1': (19.0, 18.8), 'C3': (24.5, 17.0), 'Q1': (31.8, 9.5), 'R1': (26.2, 13.5), 'Q2': (36.8, 14.0),
+          'D1': (19.0, 19.1), 'C3': (24.5, 17.0), 'Q1': (31.8, 9.5), 'R1': (26.2, 13.5), 'Q2': (36.8, 14.0),
           'R2': (37.4, 18.5), 'R3': (26.7, 18.5), 'C5': (55.0, 22.0), 'J4': (61.0, 8.6), 'J6': (61.0, 22.6),
           'R4': (10.5, 28.9), 'R5': (14.0, 28.9), 'C4': (17.5, 28.9), 'Q4': (40.3, 29.5), 'R12': (34.5, 34.0),
           'R6': (42.0, 22.5), 'R7': (42.0, 26.0), 'R8': (50.0, 22.9), 'C6': (53.5, 22.9),
@@ -148,11 +158,11 @@ def arc(layer, centre, start, mid, end, w):
 
 k = RC * (1 - math.sqrt(0.5))
 for a, c in [((RC, 0), (W - RC, 0)), ((W, RC), (W, H - RC)), ((W - RC, H), (RC, H)), ((0, H - RC), (0, RC))]:
-    seg(pcbnew.Edge_Cuts, a, c, 0.1)
-arc(pcbnew.Edge_Cuts, None, (W - RC, 0), (W - k, k), (W, RC), 0.1)
-arc(pcbnew.Edge_Cuts, None, (W, H - RC), (W - k, H - k), (W - RC, H), 0.1)
-arc(pcbnew.Edge_Cuts, None, (RC, H), (k, H - k), (0, H - RC), 0.1)
-arc(pcbnew.Edge_Cuts, None, (0, RC), (k, k), (RC, 0), 0.1)
+    seg(pcbnew.Edge_Cuts, a, c, 0.05)
+arc(pcbnew.Edge_Cuts, None, (W - RC, 0), (W - k, k), (W, RC), 0.05)
+arc(pcbnew.Edge_Cuts, None, (W, H - RC), (W - k, H - k), (W - RC, H), 0.05)
+arc(pcbnew.Edge_Cuts, None, (RC, H), (k, H - k), (0, H - RC), 0.05)
+arc(pcbnew.Edge_Cuts, None, (0, RC), (k, k), (RC, 0), 0.05)
 
 # ------------------------------------------------------------------ silkscreen
 FS, BS = pcbnew.F_SilkS, pcbnew.B_SilkS
@@ -193,7 +203,7 @@ for ref, labels in PIN_LABELS.items():
 def row_mid(ref, n): return (sum(pad_xy(ref, i)[0] for i in range(1, n + 1)) / n, pad_xy(ref, 1)[1])
 x, y = row_mid('J3', 3); badge('J3  ACS712', x, y - 2.6)
 x, y = row_mid('J5', 3); badge('J5  LED RING', x, y - 2.6)
-badge('J4  TOOL', 61.0, pad_xy('J4', 4)[1] + 2.4)
+badge('J4  TOOL', 60.85, pad_xy('J4', 4)[1] + 2.4)
 badge('J6  BTN', 61.0, pad_xy('J6', 2)[1] + 2.3)
 (x1, y1), (x2, y2) = pad_xy('J1', 1), pad_xy('J1', 2)
 text('+5V', x1, y1 - 2.0); text('GND', x2, y2 + 2.0); badge('J1  DC IN', x2, y2 + 4.0)
@@ -586,7 +596,7 @@ for (ref, num), (net, cells, lis) in pad_cells.items():
 # ------------------------------------------------------------------ GND pours on both layers
 for L in (pcbnew.F_Cu, pcbnew.B_Cu):
     z = pcbnew.ZONE(b); z.SetLayer(L); z.SetNet(gnd)
-    z.SetLocalClearance(M(CLR)); z.SetMinThickness(M(FAB_TRACK))
+    z.SetLocalClearance(M(ZONE_CLR)); z.SetMinThickness(M(FAB_TRACK))
     z.SetPadConnection(pcbnew.ZONE_CONNECTION_THT_THERMAL)   # SMD pads solid, THT pads thermal (easy to solder)
     z.SetThermalReliefGap(M(0.3)); z.SetThermalReliefSpokeWidth(M(0.5))
     z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)

@@ -17,10 +17,11 @@ fi
 $K pcb drc --schematic-parity --refill-zones --save-board --severity-error --severity-warning -o docs/drc.txt $PCB >/dev/null || true
 $K sch erc --severity-error --severity-warning -o docs/erc.txt $SCH >/dev/null || true
 
-# fabrication outputs (JLCPCB-style: Protel extensions, 2 layers, Excellon drill)
+# fabrication outputs, matching the Lion Circuits template plot settings: KiCad .gbr names (no Protel
+# extensions), X2 attributes, job file, silk not clipped by mask, both paste layers; Excellon PTH/NPTH + map
 rm -rf gerbers; mkdir -p gerbers
-$K pcb export gerbers --use-drill-file-origin --subtract-soldermask \
-    --layers F.Cu,B.Cu,F.Mask,B.Mask,F.Paste,F.SilkS,B.SilkS,Edge.Cuts -o gerbers/ $PCB >/dev/null
+$K pcb export gerbers --no-protel-ext \
+    --layers F.Cu,B.Cu,F.Mask,B.Mask,F.Paste,B.Paste,F.SilkS,B.SilkS,Edge.Cuts -o gerbers/ $PCB >/dev/null
 $K pcb export drill --format excellon --excellon-separate-th --generate-map --map-format gerberx2 -o gerbers/ $PCB >/dev/null
 rm -f ${N}_gerbers.zip; (cd gerbers && zip -q ../${N}_gerbers.zip *)
 

@@ -5,71 +5,76 @@
       "Application": "Pcbnew",
       "Version": "10.0.7"
     },
-    "CreationDate": "2026-12-17T11:11:04+05:30"
+    "CreationDate": "2026-12-17T11:18:58+05:30"
   },
   "GeneralSpecs": {
     "ProjectId": {
       "Name": "gripper-wrist-pcb",
       "GUID": "67726970-7065-4722-9d77-726973742d70",
-      "Revision": "rev?"
+      "Revision": "A"
     },
     "Size": {
-      "X": 64.1,
-      "Y": 70.1
+      "X": 64.05,
+      "Y": 70.05
     },
     "LayerNumber": 2,
     "BoardThickness": 1.6,
-    "Finish": "None"
+    "Finish": "HAL SnPb"
   },
   "DesignRules": [
     {
       "Layers": "Outer",
-      "PadToPad": 0.25,
-      "PadToTrack": 0.25,
-      "TrackToTrack": 0.3,
-      "MinLineWidth": 0.3,
-      "TrackToRegion": 0.3,
-      "RegionToRegion": 0.3
+      "PadToPad": 0.254,
+      "PadToTrack": 0.254,
+      "TrackToTrack": 0.3048,
+      "MinLineWidth": 0.3048,
+      "TrackToRegion": 0.5,
+      "RegionToRegion": 0.5
     }
   ],
   "FilesAttributes": [
     {
-      "Path": "gripper-wrist-pcb-F_Cu.gtl",
+      "Path": "gripper-wrist-pcb-F_Cu.gbr",
       "FileFunction": "Copper,L1,Top",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "gripper-wrist-pcb-B_Cu.gbl",
+      "Path": "gripper-wrist-pcb-B_Cu.gbr",
       "FileFunction": "Copper,L2,Bot",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "gripper-wrist-pcb-F_Paste.gtp",
+      "Path": "gripper-wrist-pcb-F_Paste.gbr",
       "FileFunction": "SolderPaste,Top",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "gripper-wrist-pcb-F_Silkscreen.gto",
+      "Path": "gripper-wrist-pcb-B_Paste.gbr",
+      "FileFunction": "SolderPaste,Bot",
+      "FilePolarity": "Positive"
+    },
+    {
+      "Path": "gripper-wrist-pcb-F_Silkscreen.gbr",
       "FileFunction": "Legend,Top",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "gripper-wrist-pcb-B_Silkscreen.gbo",
+      "Path": "gripper-wrist-pcb-B_Silkscreen.gbr",
       "FileFunction": "Legend,Bot",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "gripper-wrist-pcb-F_Mask.gts",
+      "Path": "gripper-wrist-pcb-F_Mask.gbr",
       "FileFunction": "SolderMask,Top",
       "FilePolarity": "Negative"
     },
     {
-      "Path": "gripper-wrist-pcb-B_Mask.gbs",
+      "Path": "gripper-wrist-pcb-B_Mask.gbr",
       "FileFunction": "SolderMask,Bot",
       "FilePolarity": "Negative"
     },
     {
-      "Path": "gripper-wrist-pcb-Edge_Cuts.gm1",
+      "Path": "gripper-wrist-pcb-Edge_Cuts.gbr",
       "FileFunction": "Profile",
       "FilePolarity": "Positive"
     }
@@ -77,6 +82,7 @@
   "MaterialStackup": [
     {
       "Type": "Legend",
+      "Color": "White",
       "Name": "Top Silk Screen"
     },
     {
@@ -85,6 +91,7 @@
     },
     {
       "Type": "SolderMask",
+      "Color": "Green",
       "Thickness": 0.01,
       "Name": "Top Solder Mask"
     },
@@ -95,6 +102,7 @@
     },
     {
       "Type": "Dielectric",
+      "Color": "R109G116B75",
       "Thickness": 1.51,
       "Material": "FR4",
       "Name": "F.Cu/B.Cu",
@@ -107,6 +115,7 @@
     },
     {
       "Type": "SolderMask",
+      "Color": "Green",
       "Thickness": 0.01,
       "Name": "Bottom Solder Mask"
     },
@@ -116,6 +125,7 @@
     },
     {
       "Type": "Legend",
+      "Color": "White",
       "Name": "Bottom Silk Screen"
     }
   ]

@@ -11,7 +11,7 @@ N=gripper-wrist-pcb; PCB=$N.kicad_pcb; SCH=$N.kicad_sch
 mkdir -p build docs
 
 if [ "$1" != "--export" ]; then
-  $KP scripts/build_board.py $PCB 2>&1 | grep -v "wxApp\|stdpbase\|memory leak" || true
+  $KP scripts/build_board.py $PCB 2>&1 | grep -v "wxApp\|stdpbase\|memory leak"; [ ${pipestatus[1]} -eq 0 ] || { echo "build_board.py failed"; exit 1 }
 fi
 
 $K pcb drc --schematic-parity --refill-zones --save-board --severity-error --severity-warning -o docs/drc.txt $PCB >/dev/null || true

@@ -7,7 +7,7 @@ Footprints and nets come from the schematic (Update PCB from Schematic / MCP syn
 
 Units mm. Board coordinates: origin = top-left board corner, x right, y down (top view).
 """
-import sys, math, heapq
+import os, sys, math, heapq
 import numpy as np
 import pcbnew
 
@@ -28,7 +28,7 @@ PLACE = {
     'J4': (61.0, 11.0, 0), 'J6': (61.0, 25.0, 0),
     # ACS712 + LED ring headers between the circuit and the Glyph
     'J3': (9.5, 39.5, 90), 'J5': (48.6, 39.5, 90),
-    # Glyph S3 Lucid in female headers (USB end = left); 12-pin row faces the circuit
+    # Glyph S3 Lucid in female headers, display up (flipped): USB end left, 16-pin row on top, 12-pin row at the bottom
     'U1': (32.0, 57.0, 0),
     # current sense divider
     'R4': (10.5, 32.0, 90), 'R5': (14.0, 32.0, 90), 'C4': (17.5, 32.0, 90),
@@ -57,6 +57,17 @@ junk = list(b.Zones()) + list(b.GetTracks()) + list(b.GetDrawings()) + \
        [fps.pop(r) for r in [r for r in fps if r.startswith('H') or r not in PLACE]]   # holes + parts dropped from the schematic
 for item in junk: b.Remove(item)
 
+# refresh U1 from the project library: the Glyph S3 Lucid sits display-up (flipped), so its pad rows are mirrored
+old = fps['U1']
+new = pcbnew.FootprintLoad(os.path.join(os.path.dirname(os.path.abspath(PCB)), 'lib', 'gripper.pretty'), 'Glyph_S3_GD004')
+new.SetFPID(old.GetFPID()); new.SetReference('U1'); new.SetValue(old.GetValue())
+new.SetPath(old.GetPath()); new.SetSheetname(old.GetSheetname()); new.SetSheetfile(old.GetSheetfile())
+nets = {p.GetNumber(): p.GetNet() for p in old.Pads()}
+b.Remove(old); b.Add(new); fps['U1'] = new
+for p in new.Pads(): p.SetNet(nets[p.GetNumber()])
+for f in old.GetFields():                          # keep schematic fields (Datasheet, Description...) for parity
+    if f.GetText() and new.HasField(f.GetName()): new.GetField(f.GetName()).SetText(f.GetText())
+
 # ------------------------------------------------------------------ rules (fab-house 2-layer)
 ds = b.GetDesignSettings()
 ds.m_TrackMinWidth = M(0.2); ds.m_ViasMinSize = M(0.5); ds.m_MinThroughDrill = M(0.3)
@@ -70,9 +81,10 @@ for ref, (x, y, r) in PLACE.items():
     if fp.IsFlipped(): fp.Flip(fp.GetPosition(), False)
     rf = fp.Reference(); rf.SetTextSize(pcbnew.VECTOR2I(M(0.8), M(0.8))); rf.SetTextThickness(M(0.12))
     fp.Value().SetVisible(False)
-# J5 GND pin is boxed in by tracks on F.Cu (only one thermal spoke fits): connect it solid instead
-for p in fps['J5'].Pads():
-    if p.GetNumber() == '3': p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+# GND pins boxed in by tracks on F.Cu (only one thermal spoke fits): connect them solid instead
+for ref, num in (('J5', '3'), ('Q4', '2')):
+    for p in fps[ref].Pads():
+        if p.GetNumber() == num: p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
 missing = set(fps) - set(PLACE)
 if missing: sys.exit('unplaced: %s' % sorted(missing))
 
@@ -147,11 +159,11 @@ text('TO ACS712  IP+    IP-', 41.2, 4.6, 0.8)
 text('TOOL', 61.0, 21.2, 0.8)
 # Glyph socket: pin labels inside the module outline (visible with the module unplugged)
 for num, lab in {19: '5V', 20: 'ISNS', 22: 'EN', 24: 'BUZ', 25: 'LED', 26: 'PWM', 27: 'FB', 28: 'BTN'}.items():
-    x, y = pad_xy('U1', num); text(lab, x, y + 1.6, 0.8, 90, align='R')
-for num, lab in {2: '3V3', 3: '3V3', 4: 'GND', 16: 'GND'}.items():
     x, y = pad_xy('U1', num); text(lab, x, y - 1.6, 0.8, 90, align='L')
+for num, lab in {2: '3V3', 3: '3V3', 4: 'GND', 16: 'GND'}.items():
+    x, y = pad_xy('U1', num); text(lab, x, y + 1.6, 0.8, 90, align='R')
 text('GLYPH S3 LUCID', 33.0, 56.2, 1.2, bold=True)
-text('plug in here  ·  USB end left', 33.0, 58.2, 0.8)
+text('DISPLAY UP  ·  USB end left', 33.0, 58.2, 0.8)
 text('< USB', 10.5, 50.2, 0.8)
 text('BYPASS', 40.0, 37.0, 0.8)
 
@@ -355,7 +367,7 @@ for code in order:
         v.SetNet(ni); b.Add(v)
     print('routed %-12s w=%.2f  %3d segs %2d vias' % (name, w, len(tracks), len(vias)))
 
-# ------------------------------------------------------------------ GND: vias beside every SMD GND pad + stitching grid
+# ------------------------------------------------------------------ GND: one via beside every SMD GND pad (no stitching grid)
 gnd = b.FindNet('/GND')
 via_free = ~(dilate((owner[0] != -1) & (owner[0] != GND), VIA_D / 2 + CLR + MARGIN) |
              dilate((owner[1] != -1) & (owner[1] != GND), VIA_D / 2 + CLR + MARGIN) | drill_bad)
@@ -387,12 +399,6 @@ for (ref, num), (net, cells, lis) in pad_cells.items():
     else:
         print('no GND via near', ref, num)
 
-for y in np.arange(3.0, H - 2.0, 5.0):
-    for x in np.arange(3.0, W - 2.0, 5.0):
-        j, i = int(round(y / G)), int(round(x / G))
-        if 13.0 <= x <= 51.0 and H / 2 - 5 <= y <= H / 2 + 3.5: continue      # keep the back-side title text clear
-        if via_free[j, i] and (owner[0][j, i] == -1) and (owner[1][j, i] == -1):
-            put_gnd_via(x, y)
 
 # ------------------------------------------------------------------ GND pours on both layers
 for L in (pcbnew.F_Cu, pcbnew.B_Cu):

@@ -7,7 +7,7 @@ This is the wrist board for a 3-finger gripper. One MG995 servo closes all three
 | | |
 |---|---|
 | Board | 64 × 70 mm, 2-layer FR-4, 1.6 mm, HASL, green; 4 × M3 holes at 57 × 63 mm |
-| Rules | 0.2 mm clearance, 0.25 mm signal / 0.8 mm power tracks, 0.3/0.6 mm vias, GND pour on both layers |
+| Rules | 0.2 mm clearance, 0.25 mm signal / 0.8 mm power tracks, 0.3/0.6 mm vias, GND pour on both layers, one GND via beside each SMD ground pad (no stitching grid) |
 | Checks | ERC 0, DRC 0 violations / 0 unconnected, schematic parity OK |
 | Fab files | [`gripper-wrist-pcb_gerbers.zip`](gripper-wrist-pcb_gerbers.zip): upload as-is to JLCPCB / PCBWay |
 
@@ -36,7 +36,9 @@ DC jack 5V 2A ──► J1 ──┬─ D1 SMBJ5.0A TVS, C1 220µF, C3 1µF
 
 ## U1: Glyph S3 Lucid socket
 
-The Glyph plugs into two female-header strips: a **1×16** row along the bottom edge and a **1×12** row facing the circuit. Cut both strips from the female headers you bought. The Glyph's **USB-C end points left**. The pad layout is PCBcupid's GD004 footprint, the same one used on the UGV controller. **Check that the Lucid's two pin rows match it before soldering the sockets.**
+The Glyph plugs into two female-header strips, **mounted flipped with the Lucid's display facing up** and the **USB-C end pointing left**. Because it's upside down compared with the stock GD004 footprint, the pad rows are mirrored: the **1×16** row (RST, 3V3, 3V3, GND …) runs along the top, next to the circuit, and the **1×12** row (BAT, EN, 5V, GPIO10 …) runs along the bottom edge. Cut both strips from the female headers you bought.
+
+**Check before soldering the sockets:** hold the Lucid display-up with USB-C on the left. The row nearest you should be the 12-pin row, with the BAT/EN/5V pins at the left end. The far row should be the 16-pin row, with RST/3V3 at the USB end. If it's the other way round, the footprint needs mirroring back (`lib/gripper.pretty/Glyph_S3_GD004.kicad_mod`).
 
 Every signal goes to the 12-pin row (GPIO1–10, all ADC1). That keeps the Lucid's LCD/SPI pins (GPIO35–37) and the UART pins free.
 
@@ -86,7 +88,7 @@ GPIO7, GPIO9 and every pin on the 16-pin row except power are unused, which leav
 | `lib/` | Project library: Glyph S3 symbol, socket footprint, 3D placeholder |
 | `gerbers/`, `gripper-wrist-pcb_gerbers.zip` | Gerbers (F/B Cu, Mask, Silk, F Paste, Edge.Cuts) and Excellon drills (PTH / NPTH) |
 | `docs/` | Schematic PDF/SVG, BOM CSV, pick-and-place CSV, renders, layer SVGs, DRC/ERC reports |
-| `scripts/build_board.py` | Placement, outline, silkscreen, 2-layer grid router, GND pours/stitching (runs in KiCad's Python) |
+| `scripts/build_board.py` | Placement, outline, silkscreen, 2-layer grid router, GND vias/pours (runs in KiCad's Python) |
 | `scripts/make.sh` | Rebuild, then run DRC/ERC and all exports. `--export` skips the rebuild |
 
 To rebuild after editing the schematic: in pcbnew run *Update PCB from Schematic* (F8) and save, then run `scripts/make.sh`.

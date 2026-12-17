@@ -36,15 +36,20 @@ DC jack 5V 2A ──► J1 ──┬─ D1 SMBJ5.0A TVS, C1 220µF, C3 1µF
 
 ## U1: Glyph S3 Lucid socket
 
-The Glyph plugs into two female-header strips, **mounted flipped with the Lucid's display facing up** and the **USB-C end pointing left**. Because it's upside down compared with the stock GD004 footprint, the pad rows are mirrored: the **1×16** row (RST, 3V3, 3V3, GND …) runs along the top, next to the circuit, and the **1×12** row (BAT, EN, 5V, GPIO10 …) runs along the bottom edge. Cut both strips from the female headers you bought.
+The Lucid's 0.91" LCD is on the **back** of its PCB, so it plugs in **flipped: display facing up, USB-C end pointing left**. Solder the Glyph's male headers with the long pins sticking out of the component (ESP32) side, away from the display, and solder them on the display side. Upside down, its pin rows are mirrored compared with the standard top-side footprint: the **1×16** row runs along the top (next to the circuit) and the **1×12** row runs along the bottom edge. Cut both female strips from the headers you bought.
 
-**Check before soldering the sockets:** hold the Lucid display-up with USB-C on the left. The row nearest you should be the 12-pin row, with the BAT/EN/5V pins at the left end. The far row should be the 16-pin row, with RST/3V3 at the USB end. If it's the other way round, the footprint needs mirroring back (`lib/gripper.pretty/Glyph_S3_GD004.kicad_mod`).
+**Pinout checked against PCBCupid's official Glyph S3 Lucid (GD008) pinout** ([docs](https://learn.pcbcupid.com/documentation/modules/glyph/glyph-s3-lucid/pinouts)). Viewed from the component side with USB at the bottom:
 
-Every signal goes to the 12-pin row (GPIO1–10, all ADC1). That keeps the Lucid's LCD/SPI pins (GPIO35–37) and the UART pins free.
+- 12-pin side, antenna end → USB end: GPIO5/SCL, GPIO4/SDA, GPIO1, GPIO2, GPIO6, GPIO7, GPIO8, GPIO9, GPIO10, USB (5V), EN, BAT
+- 16-pin side, antenna end → USB end: GND, GPIO43/TX, GPIO44/RX, GPIO37, GPIO36, GPIO35, GPIO18 … GPIO13, GND, 3V3, 3V3, RST
+
+Both rows match the footprint pad for pad, including the 12-pin row ending flush with the antenna end of the 16-pin row.
+
+Every signal goes to the 12-pin row (GPIO1–10, all ADC1). None of them clash with the Lucid's onboard hardware: the LCD (GPIO12, 21, 35, 36, 41, 42), the NeoPixel (GPIO33), the battery sense (GPIO11), the 3 buttons (internal) or the strapping pins (GPIO0, 3, 45, 46). GPIO4/5 are also the Glink (Qwiic) I2C pins, so don't plug anything into Glink.
 
 | Glyph pin | Signal | Notes |
 |---|---|---|
-| 5V (pad 19) | +5V | Powers the Glyph from the adapter (USB can stay plugged in for programming) |
+| USB/5V (pad 19) | +5V | Powers the Glyph from the adapter. This pin is wired straight to the Lucid's USB-C 5V, so **don't have the USB cable and the adapter connected at the same time** (the adapter would back-feed your laptop's USB port). Flash with the adapter unplugged, or over Wi-Fi (OTA) once the first firmware is on |
 | 3V3 (pads 2, 3) | +3V3 | Reference for the WS2812 level shifter |
 | GND (pads 4, 16) | GND | |
 | GPIO10 (pad 20) | ISNS | ACS712 × 0.68, ADC |

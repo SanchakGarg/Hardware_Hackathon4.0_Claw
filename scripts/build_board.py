@@ -248,11 +248,14 @@ def mark_line(li, net, a, c, half):
 
 mark_edge()
 pad_cells = {}                                       # (ref, num) -> (net, cells, layer indices)
+pad_geo = {}                                         # (ref, num) -> (cx, cy, half-w, half-h) mm
 for fp in b.GetFootprints():
     for p in fp.Pads():
         cells = mark_pad(p)
         lis = [li for li, L in enumerate(LAYERS) if p.IsOnLayer(L)]
         pad_cells[(fp.GetReference(), p.GetNumber())] = (p.GetNetCode(), cells, lis)
+        q, bb = p.GetPosition(), p.GetBoundingBox()
+        pad_geo[(fp.GetReference(), p.GetNumber())] = (T(q.x) - OX, T(q.y) - OY, T(bb.GetWidth()) / 2, T(bb.GetHeight()) / 2)
 
 drill_bad = np.zeros((NY, NX), bool)
 for p in b.GetPads():
@@ -265,25 +268,35 @@ DIRS = [(0, 1, 1.0), (1, 0, 1.0), (0, -1, 1.0), (-1, 0, 1.0),
 LAYER_COST = [1.0, 1.6]                              # keep B.Cu mostly for the GND pour
 VIA_COST = 12.0
 
-def route_net(net, width):
+EXIT = 0.6                                           # straight track out of each pad, beyond its edge
+
+def route_net(net, width, strict=True):
+    """Route one net as a tree. strict: every track leaves/enters a pad at 90 deg via a straight stub
+    from the pad centre (and tracks may not cut across this net's own pads)."""
     half = width / 2
     foreign = [(o != -1) & (o != net) for o in owner]
     blocked = [dilate(f, half + CLR + MARGIN) for f in foreign]
     via_bad = dilate(foreign[0], VIA_D / 2 + CLR + MARGIN) | dilate(foreign[1], VIA_D / 2 + CLR + MARGIN) | drill_bad
+    pads = [(k, v) for k, v in pad_cells.items() if v[0] == net]
+    own = [np.zeros((NY, NX), bool) for _ in LAYERS]
+    for _, (n_, cells, lis) in pads:
+        for li in lis:
+            for (j, i) in cells: own[li][j, i] = True
+    # the A* / straightening may not run over (or graze) this net's own pads: they're reached via the stubs
+    bl = [blocked[li] | dilate(own[li], half + G) for li in range(2)] if strict else blocked
 
-    # ---- path straightening: the grid A* path is a staircase wherever the ideal line isn't 0/45/90 deg.
-    # Greedily replace it with the longest clear 1- or 2-segment octilinear (0/45/90 deg) hops.
+    # ---- path straightening: replace the grid staircase with the longest clear 1- or 2-segment 0/45/90 hops
     def seg_cells(a, c):
         sj, si = int(np.sign(c[0] - a[0])), int(np.sign(c[1] - a[1]))
         n = max(abs(c[0] - a[0]), abs(c[1] - a[1]))
         return [(a[0] + k * sj, a[1] + k * si) for k in range(n + 1)]
     def seg_clear(li, a, c, ok):
-        bl = blocked[li]; prev = None
+        m = bl[li]; prev = None
         for cell in seg_cells(a, c):
-            if bl[cell] and cell not in ok: return False
-            if prev and prev[0] != cell[0] and prev[1] != cell[1]:          # diagonal step: both corners clear
+            if m[cell] and cell not in ok: return False
+            if prev and prev[0] != cell[0] and prev[1] != cell[1]:
                 for q in ((prev[0], cell[1]), (cell[0], prev[1])):
-                    if bl[q] and q not in ok: return False
+                    if m[q] and q not in ok: return False
             prev = cell
         return True
     def octi(li, a, c, ok):
@@ -294,6 +307,13 @@ def route_net(net, width):
         for mid in ((a[0] + sj * m, a[1] + si * m), (c[0] - sj * m, c[1] - si * m)):
             if seg_clear(li, a, mid, ok) and seg_clear(li, mid, c, ok): return [a, mid, c]
         return None
+    def corners(pts):
+        d = lambda a, c: (int(np.sign(c[0] - a[0])), int(np.sign(c[1] - a[1])))
+        out = [pts[0]]
+        for a, c, e in zip(pts, pts[1:], pts[2:]):
+            if d(a, c) != d(c, e): out.append(c)
+        out.append(pts[-1])
+        return out
     def smooth(li, cells):
         ok = set(cells); out = [cells[0]]; k = 0; n = len(cells)
         while k < n - 1:
@@ -302,36 +322,58 @@ def route_net(net, width):
                 if hop: out += hop[1:]; k = j; break
             else:
                 out.append(cells[k + 1]); k += 1
-        pts = [out[0]]                                                   # drop collinear points
-        d = lambda a, c: (int(np.sign(c[0] - a[0])), int(np.sign(c[1] - a[1])))
-        for a, c, e in zip(out, out[1:], out[2:]):
-            if d(a, c) != d(c, e): pts.append(c)
-        pts.append(out[-1])
-        return pts
+        return corners(out)
 
-    # own vias may not sit on SMD pads etc: also keep vias off any pad copper of this net that is single-layer
-    pads = [(k, v) for k, v in pad_cells.items() if v[0] == net]
-    # start tree at the first pad; connect the others nearest-first
-    tree = set()
-    def add_pad(v):
+    # ---- 90 degree pad escapes: straight stub from the pad centre, EXIT mm past the pad edge
+    def escapes(key, v):
+        if not strict: return {}
+        _, cells, lis = v
+        cx, cy, hx, hy = pad_geo[key]
+        c0 = (int(round(cy / G)), int(round(cx / G))); cs = set(cells)
+        out = {}
+        for dj, di, h in ((0, 1, hx), (0, -1, hx), (1, 0, hy), (-1, 0, hy)):
+            L = int(math.ceil((h + EXIT) / G))
+            stub = [(c0[0] + n * dj, c0[1] + n * di) for n in range(L + 1)]
+            if not all(0 <= j < NY and 0 <= i < NX for j, i in stub): continue
+            for li in lis:
+                if all(not blocked[li][c] or c in cs for c in stub):
+                    out[(li,) + stub[-1]] = (li, stub)
+        return out
+
+    copper = set()                       # (li, j, i) cells of copper laid for this net (tracks, stubs)
+    seeds_x = {}                         # extra A* seeds: escape ends of connected pads -> stub (or None)
+    def connect(key, v):
+        e = escapes(key, v)
+        if e: seeds_x.update(e)
+        else:
+            for (j, i) in v[1]:
+                for li in v[2]: seeds_x[(li, j, i)] = None
         for (j, i) in v[1]:
-            for li in v[2]: tree.add((li, j, i))
-    add_pad(pads[0][1]); todo = [v for _, v in pads[1:]]
+            for li in v[2]: copper.add((li, j, i))
     tracks, vias = [], []
+    def lay(li, pts):
+        for a, c in zip(pts, pts[1:]):
+            tracks.append((li, (a[1] * G, a[0] * G), (c[1] * G, c[0] * G), width))
+            for (j, i) in seg_cells(a, c): copper.add((li, j, i))
+
+    connect(*pads[0]); todo = pads[1:]
     while todo:
-        tj = np.array([[j, i] for (_, j, i) in tree])
-        todo.sort(key=lambda v: np.min(np.abs(tj - np.array(v[1][0])).sum(1)))
-        tgt_v = todo.pop(0)
-        target = {(li, j, i) for (j, i) in tgt_v[1] for li in tgt_v[2]}
-        if target & tree: add_pad(tgt_v); continue
-        free_t = {s for s in target if not blocked[s[0]][s[1], s[2]]}
-        if free_t: target = free_t
+        ref = np.array([[j, i] for (_, j, i) in (copper | set(seeds_x))])
+        todo.sort(key=lambda kv: np.min(np.abs(ref - np.array(kv[1][1][0])).sum(1)))
+        key, v = todo.pop(0)
+        tcells = {(li, j, i) for (j, i) in v[1] for li in v[2]}
+        if tcells & copper: connect(key, v); continue
+        target = escapes(key, v) or {s: None for s in tcells}
         tc = np.array([[j, i] for (_, j, i) in target]).mean(0)
         h = lambda j, i: math.hypot(j - tc[0], i - tc[1]) * 0.999
         dist = {}; prev = {}; pq = []
-        seeds = [s for s in tree if not blocked[s[0]][s[1], s[2]]] or list(tree)
-        for s in seeds:
+        trk = [s for s in copper if not bl[s[0]][s[1], s[2]]]
+        for s in trk:
             dist[s] = 0.0; heapq.heappush(pq, (h(s[1], s[2]), 0.0, s))
+        for s, st in seeds_x.items():
+            g0 = 0.0 if st is None else len(st[1]) * 0.5
+            if g0 < dist.get(s, 1e18):
+                dist[s] = g0; heapq.heappush(pq, (g0 + h(s[1], s[2]), g0, s))
         found = None
         while pq:
             f, g, s = heapq.heappop(pq)
@@ -342,14 +384,14 @@ def route_net(net, width):
                 nj, ni = j + dj, i + di
                 if not (0 <= nj < NY and 0 <= ni < NX): continue
                 n = (li, nj, ni)
-                if blocked[li][nj, ni] and n not in target: continue
-                if dj and di and (blocked[li][j, ni] or blocked[li][nj, i]) and n not in target: continue
+                if bl[li][nj, ni] and n not in target: continue
+                if dj and di and (bl[li][j, ni] or bl[li][nj, i]) and n not in target: continue
                 ng = g + c * LAYER_COST[li]
                 if ng < dist.get(n, 1e18):
                     dist[n] = ng; prev[n] = s; heapq.heappush(pq, (ng + h(nj, ni), ng, n))
-            if not via_bad[j, i]:
+            if not via_bad[j, i] and not own[0][j, i] and not own[1][j, i]:
                 n = (1 - li, j, i)
-                if not blocked[1 - li][j, i]:
+                if not bl[1 - li][j, i]:
                     ng = g + VIA_COST
                     if ng < dist.get(n, 1e18):
                         dist[n] = ng; prev[n] = s; heapq.heappush(pq, (ng + h(j, i), ng, n))
@@ -358,45 +400,54 @@ def route_net(net, width):
         path = [found]
         while path[-1] in prev: path.append(prev[path[-1]])
         path.reverse()
-        # emit: straight runs per layer, vias at layer changes
+        # stubs: from the start pad's centre out to the path, and from the path into the target pad's centre
+        st = seeds_x.get(path[0]) if path[0] not in copper else None
+        if st: lay(st[0], [st[1][0], st[1][-1]])
         run = [path[0]]
         def flush(run):
             if len(run) < 2:
-                tree.add(run[0]); return
-            li = run[0][0]
-            pts = smooth(li, [(s[1], s[2]) for s in run])
-            for a, c in zip(pts, pts[1:]):
-                tracks.append((li, (a[1] * G, a[0] * G), (c[1] * G, c[0] * G), width))
-                for (j, i) in seg_cells(a, c): tree.add((li, j, i))
+                copper.add(run[0]); return
+            lay(run[0][0], smooth(run[0][0], [(s[1], s[2]) for s in run]))
         for s in path[1:]:
             if s[0] != run[-1][0]:
                 flush(run); vias.append((s[2] * G, s[1] * G)); run = [s]
             else:
                 run.append(s)
         flush(run)
-        add_pad(tgt_v)
-        # mark new copper so later nets keep clear (same net may reuse it)
-        for (li, a, c, w) in tracks[-len(path):]:
-            pass
+        st = target.get(found)
+        if st: lay(st[0], [st[1][-1], st[1][0]])
+        connect(key, v)
     for (li, a, c, w) in tracks: mark_line(li, net, a, c, w / 2)
     for (x, y) in vias:
         for li in (0, 1): mark_line(li, net, (x, y), (x, y), VIA_D / 2)
         drill_bad[np.hypot(xx - x, yy - y) <= VIA_DRILL + 0.5 + MARGIN] = True
     return tracks, vias
 
-order = sorted([c for c in net_names if c != GND],
-               key=lambda c: (0 if net_names[c] in POWER else 1,
-                              sum(1 for v in pad_cells.values() if v[0] == c)))
-failed = []
-for code in order:
-    name = net_names[code]
-    w = POWER.get(name, SIG_W)
-    res = route_net(code, w)
-    if res is None and w > 0.5:
-        res = route_net(code, 0.5)
-    if res is None:
-        failed.append(name); continue
-    tracks, vias = res
+# route; if a net fails, start over with the failed nets routed first (rip-up and reorder)
+owner0 = [o.copy() for o in owner]; drill0 = drill_bad.copy()
+first = []
+for attempt in range(6):
+    for li in range(2): owner[li][:] = owner0[li]
+    drill_bad[:] = drill0
+    order = sorted([c for c in net_names if c != GND],
+                   key=lambda c: (first.index(c) if c in first else len(first),
+                                  0 if net_names[c] in POWER else 1,
+                                  sum(1 for v in pad_cells.values() if v[0] == c)))
+    results, failed = [], []
+    for code in order:
+        name = net_names[code]
+        w = POWER.get(name, SIG_W)
+        res = route_net(code, w)
+        if res is None and w > 0.5:
+            res = route_net(code, 0.5)
+        if res is None: failed.append(code)
+        else: results.append((name, w, res))
+    if not failed: break
+    print('pass %d: failed %s, retrying with them first' % (attempt + 1, [net_names[c] for c in failed]))
+    first = failed + [c for c in first if c not in failed]
+failed = [net_names[c] for c in failed]
+
+for name, w, (tracks, vias) in results:
     ni = b.FindNet(name)
     for (li, a, c, wd) in tracks:
         if a == c: continue
@@ -420,25 +471,45 @@ def put_gnd_via(x, y):
     for dj, di in disk(VIA_D + 0.5):
         if 0 <= j + dj < NY and 0 <= i + di < NX: via_free[j + dj, i + di] = False
 
+stub_free = ~(dilate((owner[0] != -1) & (owner[0] != GND), 0.2 + CLR + MARGIN))
 for (ref, num), (net, cells, lis) in pad_cells.items():
     if net != GND or lis != [0]: continue
-    cj = np.mean([c[0] for c in cells]); ci = np.mean([c[1] for c in cells])
+    cx, cy, hx, hy = pad_geo[(ref, num)]
     best = None
-    for r in np.arange(0.6, 2.6, 0.2):
-        for a in range(0, 360, 20):
-            j = int(round(cj + r / G * math.sin(math.radians(a)))); i = int(round(ci + r / G * math.cos(math.radians(a))))
-            if 0 <= j < NY and 0 <= i < NX and via_free[j, i]:
-                best = (i * G, j * G); break
+    for extra in np.arange(VIA_D / 2 + 0.25, 2.6, G):          # straight out of the pad along x or y
+        for dx, dy, h in ((0, 1, hy), (0, -1, hy), (1, 0, hx), (-1, 0, hx)):
+            x, y = cx + dx * (h + extra), cy + dy * (h + extra)
+            j, i = int(round(y / G)), int(round(x / G))
+            if not (0 <= j < NY and 0 <= i < NX and via_free[j, i]): continue
+            n = int(math.ceil((h + extra) / G))
+            line = [(int(round(cy / G)) + k * dy, int(round(cx / G)) + k * dx) for k in range(n + 1)]
+            if all(stub_free[c] for c in line):
+                best = (x, y); break                           # exactly on the pad's axis (not grid-snapped)
         if best: break
+    pts = [(cx, cy), best] if best else None
+    if not best:                                               # fallback: straight out of the pad, then one bend
+        def clear_line(p0, p1):
+            n = int(math.ceil(math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / (G / 2))) + 1
+            return all(stub_free[int(round((p0[1] + (p1[1] - p0[1]) * k / n) / G)),
+                                 int(round((p0[0] + (p1[0] - p0[0]) * k / n) / G))] for k in range(n + 1))
+        for dx, dy, h in ((0, 1, hy), (0, -1, hy), (1, 0, hx), (-1, 0, hx)):
+            e = (cx + dx * (h + EXIT), cy + dy * (h + EXIT))
+            if not clear_line((cx, cy), e): continue
+            for r in np.arange(0.6, 2.6, G):
+                for ang in range(0, 360, 45):
+                    x = e[0] + r * math.cos(math.radians(ang)); y = e[1] + r * math.sin(math.radians(ang))
+                    j, i = int(round(y / G)), int(round(x / G))
+                    if 0 <= j < NY and 0 <= i < NX and via_free[j, i] and clear_line(e, (x, y)):
+                        best = (x, y); pts = [(cx, cy), e, best]; break
+                if best: break
+            if best: break
     if best:
         put_gnd_via(*best)
-        # short F.Cu stub from the pad to the via (the pour would usually do it; this makes it certain)
-        pj, pi = cells[len(cells) // 2]
-        t = pcbnew.PCB_TRACK(b); t.SetStart(V(pi * G, pj * G)); t.SetEnd(V(*best)); t.SetWidth(M(0.4))
-        t.SetLayer(pcbnew.F_Cu); t.SetNet(gnd); b.Add(t)
+        for p0, p1 in zip(pts, pts[1:]):
+            t = pcbnew.PCB_TRACK(b); t.SetStart(V(*p0)); t.SetEnd(V(*p1)); t.SetWidth(M(0.4))
+            t.SetLayer(pcbnew.F_Cu); t.SetNet(gnd); b.Add(t)
     else:
         print('no GND via near', ref, num)
-
 
 # ------------------------------------------------------------------ GND pours on both layers
 for L in (pcbnew.F_Cu, pcbnew.B_Cu):

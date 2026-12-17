@@ -7,7 +7,7 @@ This is the wrist board for a 3-finger gripper. One MG995 servo closes all three
 | | |
 |---|---|
 | Board | 64 × 70 mm, 2-layer FR-4, 1.6 mm, HASL, green; 4 × M3 holes at 57 × 63 mm |
-| Rules | 0.2 mm clearance, 0.25 mm signal / 0.8 mm power tracks, 0.3/0.6 mm vias, GND pour on both layers, one GND via beside each SMD ground pad (no stitching grid) |
+| Rules | Fab limits: track ≥ 0.25 mm, gap ≥ 0.254 mm, drill ≥ 0.356 mm, via OD ≥ 0.71 mm. Board uses 0.3 mm gap, 0.3 mm signal / 0.8 mm power tracks, 0.8 mm vias with 0.4 mm drill, GND pour on both layers, one GND via beside each SMD ground pad (no stitching grid) |
 | Checks | ERC 0, DRC 0 violations / 0 unconnected, schematic parity OK |
 | Fab files | [`gripper-wrist-pcb_gerbers.zip`](gripper-wrist-pcb_gerbers.zip): upload as-is to JLCPCB / PCBWay |
 

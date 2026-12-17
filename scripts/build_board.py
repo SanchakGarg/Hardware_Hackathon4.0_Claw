@@ -41,7 +41,9 @@ PLACE = {
     'JP1': (44.5, 37.0, 0),
 }
 POWER = {'/+5V': 0.8, '/+5V_SW': 0.8, '/SERVO_5V': 0.8}
-SIG_W, CLR, VIA_D, VIA_DRILL, EDGE = 0.25, 0.2, 0.6, 0.3, 0.5
+# fab limits: track >= 0.25, gap >= 0.254, drill >= 0.356, via OD >= 0.71 (we stay a little above each)
+SIG_W, CLR, VIA_D, VIA_DRILL, EDGE = 0.3, 0.3, 0.8, 0.4, 0.5
+FAB_TRACK, FAB_GAP, FAB_DRILL, FAB_VIA = 0.25, 0.254, 0.356, 0.71
 
 # pin labels on the silkscreen, header ref -> labels for pin 1..n
 PIN_LABELS = {
@@ -70,9 +72,9 @@ for f in old.GetFields():                          # keep schematic fields (Data
 
 # ------------------------------------------------------------------ rules (fab-house 2-layer)
 ds = b.GetDesignSettings()
-ds.m_TrackMinWidth = M(0.2); ds.m_ViasMinSize = M(0.5); ds.m_MinThroughDrill = M(0.3)
+ds.m_TrackMinWidth = M(FAB_TRACK); ds.m_ViasMinSize = M(FAB_VIA); ds.m_MinThroughDrill = M(FAB_DRILL)
 ds.m_CopperEdgeClearance = M(EDGE); ds.m_HoleClearance = M(0.25); ds.m_HoleToHoleMin = M(0.5)
-ds.m_MinClearance = M(CLR)
+ds.m_MinClearance = M(FAB_GAP)
 
 # ------------------------------------------------------------------ place footprints
 for ref, (x, y, r) in PLACE.items():
@@ -81,8 +83,8 @@ for ref, (x, y, r) in PLACE.items():
     if fp.IsFlipped(): fp.Flip(fp.GetPosition(), False)
     rf = fp.Reference(); rf.SetTextSize(pcbnew.VECTOR2I(M(0.8), M(0.8))); rf.SetTextThickness(M(0.12))
     fp.Value().SetVisible(False)
-# GND pins boxed in by tracks on F.Cu (only one thermal spoke fits): connect them solid instead
-for ref, num in (('J5', '3'), ('Q4', '2')):
+# THT GND pin boxed in by tracks on F.Cu (only one thermal spoke fits): connect it solid instead
+for ref, num in (('J5', '3'),):
     for p in fps[ref].Pads():
         if p.GetNumber() == num: p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
 missing = set(fps) - set(PLACE)
@@ -403,8 +405,8 @@ for (ref, num), (net, cells, lis) in pad_cells.items():
 # ------------------------------------------------------------------ GND pours on both layers
 for L in (pcbnew.F_Cu, pcbnew.B_Cu):
     z = pcbnew.ZONE(b); z.SetLayer(L); z.SetNet(gnd)
-    z.SetLocalClearance(M(0.25)); z.SetMinThickness(M(0.25))
-    z.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
+    z.SetLocalClearance(M(CLR)); z.SetMinThickness(M(FAB_TRACK))
+    z.SetPadConnection(pcbnew.ZONE_CONNECTION_THT_THERMAL)   # SMD pads solid, THT pads thermal (easy to solder)
     z.SetThermalReliefGap(M(0.3)); z.SetThermalReliefSpokeWidth(M(0.5))
     z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
     o = z.Outline(); o.NewOutline()

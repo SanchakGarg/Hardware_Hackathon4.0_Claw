@@ -48,16 +48,19 @@ void ready(float t, RGBf* out) {
   }
 }
 
-void gripping(const UiModel& m, float t, RGBf* out) {
+// Closing (clockwise comets) or opening (anticlockwise). Either way the
+// ring is filled clockwise as far as the gripper is closed.
+void moving(const UiModel& m, float t, bool opening, RGBf* out) {
   float p = m.gripProgress;
   RGBf c = modeAccent(m);
-  // Three comets, one per finger, speeding up as the grip closes.
+  // Three comets, one per finger, faster the more closed it is.
   float revs = t * (0.55f + 0.9f * p);
   float head = revs * N;
-  float fill = p * N;  // the ring fills clockwise with progress
+  float fill = p * N;
   for (int i = 0; i < LED_COUNT; i++) {
+    int j = opening ? (LED_COUNT - i) % LED_COUNT : i;  // mirrored: runs anticlockwise
     float v = 0;
-    for (int k = 0; k < 3; k++) v = fmaxf(v, comet(i, head + k * N / 3, 3.5f));
+    for (int k = 0; k < 3; k++) v = fmaxf(v, comet(j, head + k * N / 3, 3.5f));
     float f = 0.22f * clamp01(fill - i);
     out[i] = scale(mix(c, palette::WHITE, 0.3f * v * v), 0.04f + f + 0.85f * v);
   }
@@ -93,7 +96,8 @@ void ringRender(const UiModel& m, uint32_t nowMs, RGBf out[LED_COUNT]) {
     case Mode::Boot: boot(t, out); break;
     case Mode::Off: off(t, out); break;
     case Mode::Ready: ready(t, out); break;
-    case Mode::Gripping: gripping(m, t, out); break;
+    case Mode::Gripping: moving(m, t, false, out); break;
+    case Mode::Opening: moving(m, t, true, out); break;
     case Mode::Grabbed: grabbed(t, out); break;
     case Mode::Fault: fault(t, out); break;
   }

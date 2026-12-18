@@ -13,7 +13,6 @@ constexpr int COL_X = 67;          // left edge of the text column
 constexpr int COL_W = W - COL_X - 2;  // its width (91 px: fits "GRABBED" in 9 pt bold)
 
 const RGBf METAL = {0.80f, 0.84f, 0.90f};
-const RGBf AMBER = {1.00f, 0.62f, 0.15f};
 const RGBf GREY = {0.55f, 0.58f, 0.64f};
 const RGBf INK = {0.02f, 0.02f, 0.03f};
 
@@ -294,19 +293,6 @@ int chip(int x, const char* label, RGBf c, bool solid) {
   return x + w + 3;
 }
 
-// Padlock icon: servo motion is locked.
-int lockChip(int x, RGBf c) {
-  const float y = 70, r = 5.0f;
-  int w = 15;
-  capsule(x + r, y, x + w - r, y, r, scale(c, 0.16f));
-  float lx = x + w / 2.0f;
-  arc(lx, y - 1.5f, 2.2f, 1.2f, TAU_F, c);  // shackle (lower half hidden by the body)
-  for (int yy = (int)y - 1; yy <= (int)y + 3; yy++)
-    for (int xx = (int)lx - 3; xx <= (int)lx + 3; xx++) blend(xx, yy, c, 1);
-  blend((int)lx, (int)y + 1, INK, 1);
-  return x + w + 3;
-}
-
 void hazardStripes(float t) {
   int off = (int)(t * 30);
   for (int y = 0; y < H; y++) {
@@ -373,7 +359,7 @@ void uiRender(GFXcanvas16& canvas, const UiModel& m, uint32_t nowMs, const RGBf 
       ringDots(ring, acc);
       gripper(0.05f * sinf(t * TAU_F / 3.0f) + 0.03f, acc, 1.0f, 0);
       title("READY", t, mix(palette::WHITE, acc, 0.25f), bg);
-      subtitle("motion locked", GREY);
+      subtitle("hold to grip", GREY);
       break;
     }
     case Mode::Gripping: {
@@ -382,7 +368,18 @@ void uiRender(GFXcanvas16& canvas, const UiModel& m, uint32_t nowMs, const RGBf 
       ringDots(ring, acc, p);
       gripper(easeInOutSine(p), acc, 1.0f, smoothstep01(t / 0.5f));
       title("GRIPPING", t, mix(palette::WHITE, acc, 0.25f), bg);
-      snprintf(line, sizeof line, "simulated %3d%%", (int)(p * 100 + 0.5f));
+      snprintf(line, sizeof line, "closing %3d%%", (int)(p * 100 + 0.5f));
+      subtitle(line, GREY);
+      progressBar(p, palette::GRIP_A, acc, t);
+      break;
+    }
+    case Mode::Opening: {
+      float p = m.gripProgress;
+      background(acc, 0.12f + 0.10f * p, t);
+      ringDots(ring, acc, p);
+      gripper(easeInOutSine(p), acc, 1.0f, 1.0f - smoothstep01(t / 0.8f));  // the object drops away
+      title("OPENING", t, mix(palette::WHITE, acc, 0.25f), bg);
+      snprintf(line, sizeof line, "opening %3d%%", (int)((1 - p) * 100 + 0.5f));
       subtitle(line, GREY);
       progressBar(p, palette::GRIP_A, acc, t);
       break;
@@ -394,7 +391,8 @@ void uiRender(GFXcanvas16& canvas, const UiModel& m, uint32_t nowMs, const RGBf 
       gripper(1.0f + squeeze, acc, 1.0f, 1.0f);
       sparkle(t);
       title("GRABBED", t, mix(palette::WHITE, acc, 0.3f), bg);
-      subtitle("holding (sim)", GREY);
+      snprintf(line, sizeof line, "holding %.2fA", fabsf(m.currentA));
+      subtitle(line, GREY);
       progressBar(1.0f, palette::GRIP_B, acc, t);
       break;
     }
@@ -410,13 +408,11 @@ void uiRender(GFXcanvas16& canvas, const UiModel& m, uint32_t nowMs, const RGBf 
     }
   }
 
-  // Status chips: servo power, motion lock, and simulation/demo.
+  // Status chips: servo power, Wi-Fi (solid while a device is connected), demo.
   int x = COL_X;
   x = chip(x, "PWR", m.servoPowered ? palette::READY : GREY, m.servoPowered);
-  x = lockChip(x, AMBER);
-  bool sim = m.mode == Mode::Gripping || m.mode == Mode::Grabbed;
+  x = chip(x, "WIFI", palette::GRIP_A, m.wifiClient);
   if (m.demo) chip(x, "DEMO", palette::GRIP_B, true);
-  else chip(x, "SIM", palette::GRIP_A, sim);
 
   if (m.mode != Mode::Boot) reveal(t, acc);
 }

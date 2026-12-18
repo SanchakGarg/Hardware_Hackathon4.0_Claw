@@ -1,12 +1,14 @@
 # Firmware: Glyph S3 Lucid on the wrist board
 
-PlatformIO (Arduino) firmware for the gripper wrist board. It switches servo power, animates the Lucid's 160 × 80 LCD and the 16-LED ring, and simulates a grip.
-
-**Motion is locked.** The servo PWM pin (GPIO1) is held low, so the MG995 never gets a position command. "Grip" runs on the screen and ring only, until safe grip and release positions are commissioned.
+PlatformIO (Arduino) firmware for the gripper wrist board. It does four things:
+- drives the MG995 servo between an open and a closed position;
+- measures the servo current and cuts power if it stays too high;
+- runs its own Wi-Fi control page;
+- animates the Lucid's 160 × 80 LCD and the 16-LED ring.
 
 ![screens](docs/screens.png)
 
-*Screen frames rendered off the board from the firmware's own drawing code, with the LED ring beside each one.*
+*LCD frames rendered off the board from the firmware's own drawing code, with the LED ring beside each one.*
 
 ## Build and flash
 
@@ -22,69 +24,101 @@ pio device monitor      # serial, 115200 baud
 
 If the upload can't connect, hold the Lucid's **BOOT** button while plugging in USB, then upload again.
 
+## Control page
+
+The board makes an open Wi-Fi network called **Gripper-Wrist**, with no password. Join it from a phone or laptop and open **http://192.168.4.1**.
+
+If your phone says the network has no internet, choose to stay connected.
+
+<img src="docs/web.png" width="300" alt="Control page on a phone">
+
+*The page in a browser against a mock of the board, with example data.*
+
+What's on the page:
+- **State:** shown live, with servo power, pulse width and current. The ring copies the LED ring and fills as the gripper closes.
+- **Buttons:** Power on, Power off, Grip and Release.
+- **Servo current graph:** the last 10 s, with the trip level as a dashed line.
+- **Servo range:** open position (min), closed position (max) and trip current. Each change is saved in flash when you let go of the slider.
+- **Demo:** cycles through every animation with servo power off.
+
+## Setting the servo range
+
+The first time, set the range before you grip anything:
+1. **Power on.** The servo goes to the open position (1000 µs at first).
+2. **Set the open position.** If the gripper isn't fully open, move **Open position** until it is. While the gripper rests open, it follows the slider each time you let go.
+3. **Set the closed position.** **Grip**, then move **Closed position** until the fingers just close. Watch the current graph: if it climbs and stays up at the end of the travel, the servo is pushing against something, so back the slider off.
+4. **Set the trip current.** Grip and release a few times, then set **Trip current** a few tenths of an amp above the highest current you see.
+
+If the gripper closes on Release and opens on Grip, swap the two values.
+
 ## Using it
 
 | Input | Does |
 |---|---|
 | Button, short press | Servo power on / off |
-| Button, hold (0.8 s) | Grip / release (simulated, needs power on) |
-| `enable` | Servo power on, no movement |
-| `disable` | Servo power off, cancel the grip, clear a fault |
-| `grip` | Simulated grip: closes over 5 s, then GRABBED |
-| `ungrip` | Release the simulated grip; power stays on |
-| `status` | State, power, current and pot readings, frame time |
+| Button, hold (0.8 s) | Grip, or release if it's closed or closing |
+| `enable` | Servo power on. It holds its last position: open after a restart |
+| `disable` | Servo power off; it stops where it is. Also clears a fault |
+| `grip` | Close to the max position over 2 s (needs power on) |
+| `ungrip` | Open to the min position. Turns power on if needed, so it also gets a stalled grip open after a fault |
+| `status` | State, position, range, current, pot reading, Wi-Fi, frame time |
 | `demo` | Show every animation in turn, with servo power left off |
 | `help` | The list |
 
-Commands run when you press Enter and ignore upper/lower case. In the Arduino serial monitor, set the line ending to "Newline".
+Commands run when you press Enter and ignore upper/lower case. In the Arduino serial monitor, set the line ending to "Newline". The web page's buttons run the same commands.
+
+The worm drive holds its position without power, so turning the servo off doesn't drop what it's holding.
 
 ## What you'll see
 
 | State | Screen | LED ring | Buzzer |
 |---|---|---|---|
 | Start-up | "GRIPPER" types in, fingers wave | Rainbow fills clockwise, then fades | |
-| OFF | Dim red, fingers open, "press button" | Dim red ember drifting round | |
-| READY | Green, fingers sway | Green comet circling | |
-| GRIPPING | Fingers close over a ball, progress bar and ring arc, cyan to violet | Three comets speeding up while the ring fills | |
-| GRABBED | Gold, sparks burst from the ball | White flash, then gold shimmer with sparkles | Two quick beeps (one beep on release) |
+| OFF | Dim red, "press button" | Dim red ember drifting round | |
+| READY | Green, fingers sway, "hold to grip" | Green comet circling | |
+| GRIPPING | Fingers close over a ball, % closed, cyan to violet | Three comets clockwise, ring fills as it closes | |
+| GRABBED | Gold, sparks, the holding current | White flash, then gold shimmer with sparkles | Two quick beeps |
+| OPENING | Fingers open, the ball drops away | Comets anticlockwise, ring empties | One beep when open |
 | FAULT | Warning sign, hazard stripes, flashing title | Fast red siren | Three long beeps |
 
-The chips at the bottom show servo power (PWR), the motion lock (padlock) and SIM, or DEMO while the demo runs. The dots round the gripper icon mirror the LED ring.
+The chips at the bottom show servo power (PWR), Wi-Fi (solid while a phone or laptop is connected) and DEMO while the demo runs.
 
 ## Settings
 
-All in [`include/config.h`](include/config.h):
+The servo range and the trip current are set on the web page. Everything else is in [`include/config.h`](include/config.h):
 
 | Setting | Default | Change it if |
 |---|---|---|
+| `SERVO_MIN_US`, `SERVO_MAX_US` | 1000, 2000 | You want different first-boot values (the page's values override them) |
+| `MOVE_MS` | 2000 | Faster or slower grip and release |
+| `CURRENT_TRIP_A`, `CURRENT_TRIP_MS` | 1.5 A, 300 ms | First-boot trip level, and how long the current must stay above it |
+| `ISENSE_MV_PER_A` | 185 × 0.68 | Your ACS712 isn't the 5 A part (05B). Use 100 for the 20 A part, 66 for the 30 A part. The part number is printed on the chip |
+| `WIFI_SSID`, `WIFI_CHANNEL` | Gripper-Wrist, 6 | Another board nearby uses the same name |
 | `LCD_ROTATION` | 3 | The screen is upside down: use 1 |
 | `LCD_INVERT`, `LCD_SWAP_RED_BLUE` | false | Black shows as white, or red and blue are swapped |
 | `LCD_HARDWARE_SPI` | 1 | The screen stays blank: 0 uses the slower bit-banged SPI from PCBCupid's example |
 | `LED_BRIGHTNESS` | 0.10 | Brighter or dimmer ring (16 LEDs at full white draw about 1 A) |
 | `LED_RING_OFFSET`, `LED_RING_REVERSE` | 0, false | The ring's top LED or direction doesn't match the screen |
-| `GRIP_SIM_MS` | 5000 | Longer or shorter simulated grip |
-| `CURRENT_TRIP_ENABLED` | false | You've calibrated the ACS712 and want an over-current cut-off (`CURRENT_TRIP_A`) |
 
 ## Pins
 
 | GPIO | Use |
 |---|---|
-| 1 | Servo PWM, held low |
+| 1 | Servo signal, 50 Hz (low while servo power is off) |
 | 2 | LED ring data |
-| 4 | Servo pot feedback (÷2), read by `status` |
+| 4 | Servo pot feedback (÷2), shown on the page and in `status` |
 | 5 | Button (to GND, internal pull-up) |
 | 6 | Buzzer (2 kHz) |
 | 8 | Servo power enable |
-| 10 | ACS712 current (×0.68), read by `status` |
+| 10 | ACS712 current (×0.68), read every millisecond and averaged over each 20 ms servo frame |
 | 12, 21, 35, 36, 41, 42 | Onboard LCD: DC, CS, SCK, MOSI, backlight, reset |
 
 ## Status
 
-The firmware compiles, and its screen drawing was checked off the board (the image above). **It has not been run on the hardware yet.** Check these on first flash:
+The firmware compiles. The LCD screens and the web page were checked off the board (the images above). **It has not been run on the hardware yet.** Check these on first flash, before gripping anything:
 - the screen's orientation and colours (see Settings);
+- the current reading: about 0 A with the servo off, and a few tenths of an amp while it moves. If it's far off while moving, check which ACS712 part you have (`ISENSE_MV_PER_A`);
+- the servo's direction and range (see Setting the servo range);
 - the frame time in `status`, which should be well under 30 ms.
 
-Not done yet:
-- real servo motion;
-- contact or slip detection from the current and pot readings;
-- a calibrated current trip.
+Not done yet: contact and slip detection from the current and pot readings.

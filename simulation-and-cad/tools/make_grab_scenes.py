@@ -9,7 +9,10 @@ Make the grabbing version of the gripper from models/gripper.xml:
   scene_ball.xml    floor + a ball under the gripper.
   scene_rock.xml    floor + an irregular rock under the gripper, resting in a
                     settled pose.
-  scene_dumbbell.xml  floor + a 3 kg dumbbell, handle square to one finger.
+  scene_dumbbell.xml  floor + a 3 kg dumbbell standing on end, to grab by its
+                    top head.
+  scene_dumbbell_lying.xml  the same dumbbell lying down, handle square to
+                    one finger.
 
 Run after build_model.py (export_gripper.py does both).
 """
@@ -27,9 +30,13 @@ import build_model as bm
 # transmission angle stays above this.
 MIN_TRANSMISSION_DEG = 25.0
 DISTAL_STIFFNESS = 0.3  # N.m/rad, spring that keeps the fingertip straight
-LIFT_RANGE = (-0.25, 0.05)  # m, travel of the slide from the start height
+# The gripper starts this much higher than in gripper.xml, so its open
+# fingers clear a dumbbell standing on end (220 mm tall).
+START_RAISE = 0.1  # m
+LIFT_RANGE = (-0.35, 0.05)  # m, travel of the slide from the start height
 LIFT_KP = 3000.0  # N/m
 LIFT_FORCE = 60.0  # N
+NOSLIP_ITERATIONS = 10  # MuJoCo solver passes that stop contacts creeping
 BALL_RADIUS = 0.04  # m
 BALL_MASS = 0.06  # kg
 
@@ -47,7 +54,9 @@ ROCK_DENSITY = 800  # kg/m^3
 ROCK_TILT_DEG = (8, -12, 30)  # how it is dropped before it settles
 ROCK_OFFSET = (0.004, -0.006)  # m, its centre of mass is a little off the gripper axis
 
-# The dumbbell (3 kg): hexagonal heads joined by a round handle, lying on the
+# The dumbbell (3 kg): hexagonal heads joined by a round handle. Two scenes:
+# standing on end, a flat of each head facing each finger, so the top head can
+# go deep into the hand and the fingertips hook under it; and lying on the
 # floor with its handle square to one finger, so that finger wraps it from one
 # side and the other two from the other side.
 DUMBBELL_MASS = 3.0  # kg
@@ -67,7 +76,7 @@ CONTACT = 'condim="4" friction="1 0.01 0.001"'
 SCENE = """<mujoco model="gripper and {name}">
   <include file="gripper_free.xml"/>
 
-  <statistic center="0 0 0.14" extent="0.35"/>
+  <statistic center="0 0 0.22" extent="0.45"/>
 
   <visual>
     <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
@@ -134,8 +143,9 @@ def rock_body(pos, quat):
     return "\n".join(lines)
 
 
-def dumbbell(yaw):
-    """Mesh asset and body for the dumbbell, its handle along `yaw` (rad)."""
+def dumbbell(yaw, upright=False):
+    """Mesh asset and body for the dumbbell: lying with its handle along `yaw`
+    (rad), or standing on end with the flats of its heads facing `yaw` + k*60 deg."""
     angles = np.radians(np.arange(0, 360, 60))
     hexagon = [(x, HEAD_RADIUS * math.cos(a), HEAD_RADIUS * math.sin(a))
                for x in (-HEAD_THICKNESS / 2, HEAD_THICKNESS / 2) for a in angles]
@@ -143,14 +153,20 @@ def dumbbell(yaw):
     head_mass = DUMBBELL_MASS * (1 - HANDLE_SHARE) / 2
     x_head = (HANDLE_LENGTH + HEAD_THICKNESS) / 2
     along_x = bm.fmt(quat_xyz((0, 90, 0)))  # cylinders run along z; turn onto x
-    z = HEAD_RADIUS * math.cos(math.radians(30))  # resting on a flat of the hexagon
+    if upright:
+        z = HANDLE_LENGTH / 2 + HEAD_THICKNESS  # on the face of the lower head
+        quat = np.zeros(4)  # handle (x) turned upright, then turned about the vertical
+        mujoco.mju_mulQuat(quat, quat_xyz((0, 0, math.degrees(yaw))), quat_xyz((0, -90, 0)))
+    else:
+        z = HEAD_RADIUS * math.cos(math.radians(30))  # resting on a flat of the hexagon
+        quat = quat_xyz((0, 0, math.degrees(yaw)))
     parts = [
         (f'type="cylinder" size="{HANDLE_RADIUS:g} {(HANDLE_LENGTH / 2 + HEAD_THICKNESS):g}" '
          f'quat="{along_x}"', DUMBBELL_MASS * HANDLE_SHARE, "0.6 0.6 0.62 1"),
         (f'type="mesh" mesh="dumbbell_head" pos="{-x_head:g} 0 0"', head_mass, "0.15 0.15 0.17 1"),
         (f'type="mesh" mesh="dumbbell_head" pos="{x_head:g} 0 0"', head_mass, "0.15 0.15 0.17 1"),
     ]
-    lines = [f'    <body name="object" pos="0 0 {z:.6g}" quat="{bm.fmt(quat_xyz((0, 0, math.degrees(yaw))))}">',
+    lines = [f'    <body name="object" pos="0 0 {z:.6g}" quat="{bm.fmt(quat)}">',
              '      <freejoint name="object"/>',
              "      <!-- masses come from the group-3 (collision) geoms; group 2 is what you see -->"]
     for i, (shape, mass, rgba) in enumerate(parts):
@@ -259,9 +275,14 @@ def build():
     option = root.find("option")
     option.set("cone", "elliptic")
     option.set("impratio", "10")
+    # without this, soft contacts creep under a steady load: a held 3 kg
+    # dumbbell slowly slides off the fingertips
+    option.set("noslip_iterations", str(NOSLIP_ITERATIONS))
 
     # --- a vertical slide so the gripper can go down and up -------------------
     palm = root.find("worldbody").find("body")
+    pos = [float(v) for v in palm.get("pos").split()]
+    palm.set("pos", bm.fmt(pos[:2] + [pos[2] + START_RAISE]))
     rot = np.zeros(9)
     mujoco.mju_quat2Mat(rot, np.array([float(v) for v in palm.get("quat").split()]))
     axis = rot.reshape(3, 3).T @ np.array([0.0, 0.0, 1.0])  # world z in the palm frame
@@ -296,9 +317,13 @@ def build():
     with open(os.path.join(bm.MODELS, "scene_rock.xml"), "w") as fp:
         fp.write(SCENE.format(name="rock", body=rock_body(pos, quat), assets=rock_meshes()))
 
-    asset, body = dumbbell(finger_azimuth() + math.pi / 2)
+    a = finger_azimuth()
+    asset, body = dumbbell(a, upright=True)
     with open(os.path.join(bm.MODELS, "scene_dumbbell.xml"), "w") as fp:
         fp.write(SCENE.format(name="dumbbell", body=body, assets=asset))
+    asset, body = dumbbell(a + math.pi / 2)
+    with open(os.path.join(bm.MODELS, "scene_dumbbell_lying.xml"), "w") as fp:
+        fp.write(SCENE.format(name="dumbbell lying down", body=body, assets=asset))
 
     return {
         "motor_max": worm_max,

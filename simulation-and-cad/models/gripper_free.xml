@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
 <mujoco model="gripper">
   <compiler angle="radian" meshdir="../cad/assets" autolimits="true" inertiafromgeom="true" inertiagrouprange="3 3" />
-  <option integrator="implicitfast" timestep="0.002" cone="elliptic" impratio="10" />
+  <option integrator="implicitfast" timestep="0.002" cone="elliptic" impratio="10" noslip_iterations="10" />
   <default>
     <default class="gripper">
       <joint frictionloss="0.001" armature="1e-5" damping="0.002" solreflimit="0.004 1" solimplimit="0.99 0.999 0.0001" />
@@ -16,8 +16,8 @@
   </default>
   <worldbody>
     <!-- Link palm_1 -->
-    <body name="palm_1" pos="-0.0945896 0.0394097 0.25075" quat="0.707107 -0.707107 8.75557e-18 0" childclass="gripper">
-      <joint name="lift" type="slide" axis="-1.23822e-17 -1 -7.666e-35" range="-0.25 0.05" damping="5" armature="0" frictionloss="0" />
+    <body name="palm_1" pos="-0.0945896 0.0394097 0.35075" quat="0.707107 -0.707107 8.75557e-18 0" childclass="gripper">
+      <joint name="lift" type="slide" axis="-1.23822e-17 -1 -7.666e-35" range="-0.35 0.05" damping="5" armature="0" frictionloss="0" />
       <!-- Part palm_1 -->
       <geom type="mesh" class="visual" pos="0.0947061 0.011 -0.0393418" quat="0.707107 0.707107 0 -0" mesh="palm_1" material="palm_1_material" />
       <geom type="mesh" class="collision" pos="0.0947061 0.011 -0.0393418" quat="0.707107 0.707107 0 -0" mesh="palm_1" material="palm_1_material" />
@@ -219,7 +219,7 @@
   </asset>
   <actuator>
     <position name="motor" joint="worm" kp="10" dampratio="1" ctrlrange="0 3.29261" forcerange="-0.9 0.9" />
-    <position name="lift" joint="lift" kp="3000" dampratio="1" ctrlrange="-0.25 0.05" forcerange="-60 60" />
+    <position name="lift" joint="lift" kp="3000" dampratio="1" ctrlrange="-0.35 0.05" forcerange="-60 60" />
   </actuator>
   <equality>
     <connect site1="closing_f2_loop_1" site2="closing_f2_loop_2" solref="0.004 1" solimp="0.99 0.999 0.0001" />

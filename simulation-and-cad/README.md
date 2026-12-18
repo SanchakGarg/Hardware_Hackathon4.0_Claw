@@ -17,11 +17,11 @@ simulation-and-cad/
 │   ├── gripper.xml      that gripper alone, to include in other scenes
 │   ├── gripper.urdf     the same gripper as a URDF
 │   ├── gripper_free.xml no finger limits, plus an up/down slide
-│   └── scene_ball.xml, scene_rock.xml, scene_dumbbell.xml
+│   └── scene_ball.xml, scene_rock.xml, scene_dumbbell.xml, scene_dumbbell_lying.xml
 └── tools/               rebuild everything from the CAD
     ├── export_gripper.py   pull from Onshape, then run the steps below
     ├── build_model.py      cad/gripper_raw.xml -> models/gripper.xml, scene.xml
-    ├── make_grab_scenes.py -> gripper_free.xml and the three object scenes
+    ├── make_grab_scenes.py -> gripper_free.xml and the object scenes
     └── make_urdf.py        -> gripper.urdf
 ```
 
@@ -38,7 +38,8 @@ To watch it go down, grab an object, lift it, put it back and let go:
 ```
 python grab.py                              # 80 mm ball
 python grab.py --object rock                # irregular rock
-python grab.py --object dumbbell            # 3 kg dumbbell
+python grab.py --object dumbbell            # 3 kg dumbbell, standing on end
+python grab.py --object dumbbell_lying      # the same dumbbell lying down
 python grab.py --ball-diameter 50           # another ball size, in mm
 python grab.py --object rock --rotate 90    # the rock turned another way
 python grab.py --object dumbbell --mass 2   # another mass, in kg
@@ -101,17 +102,26 @@ the viewer's Key panel.
   the four-bar can go if a finger's base is blocked straight away, while its
   transmission angle stays above 25 degrees, so it never reaches its dead point.
   With nothing to grab, the fingers swing in straight and stop 17 mm apart.
-- **A `lift` slide** moves the whole gripper up and down (-0.25 to +0.05 m).
+- **A `lift` slide** moves the whole gripper up and down (-0.35 to +0.05 m).
+  It starts 100 mm higher than in `gripper.xml`, so the open fingers clear the
+  standing dumbbell.
+- **No contact creep** (`noslip_iterations="10"`). Without it, MuJoCo's soft
+  contacts slowly slide under a steady load, and a held 3 kg dumbbell slides
+  off the fingertips within a minute.
 
-The grab: go down until the fingertips are just above the floor, close the
-motor fully, lift, hold for 6 s, put the object back and open. The fingers
-swing in straight until they touch the object, then the tips curl around it.
+The grab: go down, close the motor fully, lift, hold for 6 s, put the object
+back and open. The ball, the rock and the lying dumbbell are grabbed with the
+fingertips just above the floor. The standing dumbbell is grabbed deep: the
+gripper goes down until the top of the dumbbell is 40 mm below the finger
+hinges (23 mm below the palm). The fingers swing in straight until they touch
+the object, then the tips curl around it.
 
 | Object | What happens |
 |---|---|
-| Ball, 80 mm, 60 g | Lifted. The tips curl under it; held longer than the demo's 6 s, it rolls up against the palm and both parts of all three fingers. Balls from 30 to 110 mm are lifted too; 40 mm and smaller are pinched by the straight fingertips, with a lighter grip. |
-| Rock, 102 g, about 98 x 67 x 48 mm | Lifted. Lumpy and non-convex (five faceted lumps), resting off-centre on the floor, so each finger stops at a different angle. |
-| Dumbbell, 3 kg, lying down | **Not held.** The handle (30 mm, 130 mm between 87 mm hexagonal heads) lies square to one finger, which wraps it from one side while the other two wrap from the other; the fingers close part-way first so they fit between the heads. It lifts, then slips out: only the fingertips reach under the handle, and the weight straightens them while the finger bases swing further in (they have no stop). Up to 2 kg is held (`--mass 2`); 2.5 kg and 3 kg slip. |
+| Ball, 80 mm, 60 g | Lifted. The tips curl under it, and it stays put if held longer than the demo's 6 s. Balls from 30 to 110 mm are lifted too; 40 mm and smaller are pinched by the straight fingertips, with a lighter grip. |
+| Rock, 102 g, about 98 x 67 x 48 mm | Lifted. Lumpy and non-convex (five faceted lumps), resting off-centre on the floor, so each finger stops at a different angle. Lifted at every turn tried (`--rotate`, 0 to 270 degrees). |
+| Dumbbell, 3 kg, standing on end | **Lifted.** The top head (87 mm across the flats, 45 mm thick) goes deep into the hand, and the fingertips curl under its lower edge, between head and handle. The tips carry all of its weight: it hangs on them, rather than being squeezed. A flat of the head faces each finger; it is also held turned 10 to 45 degrees (`--rotate`), and it stays put when held for 30 s. Up to 5 kg is lifted (`--mass 5`); with 6 kg, it and the gripper weigh more than the lift slide's 60 N. |
+| Dumbbell, 3 kg, lying down | **Not held.** The handle (30 mm, 130 mm between the heads) lies square to one finger, which wraps it from one side while the other two wrap from the other; the fingers close part-way first so they fit between the heads. It slips out as the lift starts: only the fingertips reach under the handle, and the weight straightens them while the finger bases swing further in (they have no stop). It cannot go deeper: the fingers only come together near their tips (even fully closed they are 26 to 31 mm from the centre halfway down), so a 30 mm handle higher in the hand is missed. Up to 1.5 kg is held (`--mass 1.5`). |
 
 ## URDF
 

@@ -5,7 +5,8 @@ Watch the gripper go down, grab an object and lift it (MuJoCo viewer).
     pip install mujoco
     python grab.py                          # 80 mm ball
     python grab.py --object rock            # irregular rock
-    python grab.py --object dumbbell        # 3 kg dumbbell
+    python grab.py --object dumbbell        # 3 kg dumbbell standing on end
+    python grab.py --object dumbbell_lying  # the same dumbbell lying down
     python grab.py --ball-diameter 50       # another ball size (mm)
     python grab.py --object rock --rotate 90      # rock turned 90 degrees
     python grab.py --object dumbbell --mass 1     # lighter dumbbell (kg)
@@ -29,12 +30,15 @@ MODELS = os.path.join(HERE, "models")
 
 # How each object is grabbed:
 #   clearance  fingertips stop this far above the floor (m)
+#   depth      or: go down until the top of the object is this far below the
+#              finger hinges (m), deep in the hand (the palm is 17 mm below them)
 #   preshape   motor position before going down, as a share of fully closed
-#              (the dumbbell needs the fingers upright to fit between its heads)
+#              (the lying dumbbell needs the fingers upright to fit between its heads)
 OBJECTS = {
     "ball": {"clearance": 0.015, "preshape": 0.0},
     "rock": {"clearance": 0.015, "preshape": 0.0},
-    "dumbbell": {"clearance": 0.008, "preshape": 0.6},
+    "dumbbell": {"depth": 0.04, "preshape": 0.0},
+    "dumbbell_lying": {"clearance": 0.008, "preshape": 0.6},
 }
 
 # (start, end) seconds of each step of the automatic grab
@@ -79,7 +83,7 @@ def load(name, ball_diameter_mm=80.0, rotate_deg=0.0, mass_kg=None):
         mujoco.mju_mulQuat(quat, turn, np.array(body.quat, float))
         body.quat = quat
     if mass_kg:
-        geoms = [g for g in spec.geoms if g.name.startswith(name) and g.group == 3]
+        geoms = [g for g in body.geoms if g.group == 3]  # these carry the mass
         m = spec.compile()
         scale = mass_kg / m.body_mass[m.body("object").id]
         for g in geoms:
@@ -91,20 +95,28 @@ def load(name, ball_diameter_mm=80.0, rotate_deg=0.0, mass_kg=None):
     return model, mujoco.MjData(model)
 
 
-def lowest_gripper_point(model, data):
-    """Height of the gripper's lowest point (collision meshes)."""
+def height_range(model, data, geoms):
+    """Lowest and highest point of these geoms (mesh vertices, else bounding boxes)."""
     mujoco.mj_forward(model, data)
+    corners = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)])
+    low, high = np.inf, -np.inf
+    for g in geoms:
+        if model.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
+            mesh = model.geom_dataid[g]
+            start, count = model.mesh_vertadr[mesh], model.mesh_vertnum[mesh]
+            points = model.mesh_vert[start : start + count]
+        else:
+            points = model.geom_aabb[g, :3] + corners * model.geom_aabb[g, 3:]
+        z = points @ data.geom_xmat[g].reshape(3, 3)[2] + data.geom_xpos[g][2]
+        low, high = min(low, z.min()), max(high, z.max())
+    return low, high
+
+
+def collision_geoms(model, gripper):
+    """Collision geoms (group 3) of the gripper, or else of the object."""
     obj = model.body("object").id
-    zmin = np.inf
-    for g in range(model.ngeom):
-        if (model.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH or model.geom_bodyid[g] == obj
-                or model.geom_group[g] != 3):
-            continue
-        mesh = model.geom_dataid[g]
-        start, count = model.mesh_vertadr[mesh], model.mesh_vertnum[mesh]
-        v = model.mesh_vert[start : start + count] @ data.geom_xmat[g].reshape(3, 3).T
-        zmin = min(zmin, (v[:, 2] + data.geom_xpos[g][2]).min())
-    return zmin
+    return [g for g in range(model.ngeom) if model.geom_group[g] == 3
+            and (model.geom_bodyid[g] not in (0, obj) if gripper else model.geom_bodyid[g] == obj)]
 
 
 def make_controller(model, data, name):
@@ -117,7 +129,13 @@ def make_controller(model, data, name):
     data.ctrl[motor] = pre
     for _ in range(int(1.0 / model.opt.timestep)):
         mujoco.mj_step(model, data)
-    down = -(lowest_gripper_point(model, data) - OBJECTS[name]["clearance"])
+    if "depth" in OBJECTS[name]:
+        hinge = data.xanchor[model.joint("f1_proximal").id][2]
+        top = height_range(model, data, collision_geoms(model, gripper=False))[1]
+        down = top + OBJECTS[name]["depth"] - hinge
+    else:
+        low = height_range(model, data, collision_geoms(model, gripper=True))[0]
+        down = -(low - OBJECTS[name]["clearance"])
     mujoco.mj_resetData(model, data)
 
     def control(m, d):

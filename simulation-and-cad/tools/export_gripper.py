@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """
 Pull the Onshape assembly "CAD" of "Gripper - Hackathon" with
-onshape-to-robot (gripper_raw.xml + assets/), build the simulation model from
-it (build_model.py: gripper.xml + scene.xml), write gripper.urdf
-(make_urdf.py) and pack gripper_mujoco.zip.
+onshape-to-robot (cad/gripper_raw.xml + cad/assets/), build the simulation
+models from it (build_model.py: models/gripper.xml + scene.xml), the grabbing
+scenes (make_grab_scenes.py), models/gripper.urdf (make_urdf.py), and pack
+gripper_mujoco.zip.
 
-    cd simulation-and-cad && python3 export_gripper.py
+    python3 tools/export_gripper.py             # pull from Onshape, rebuild all
+    python3 tools/export_gripper.py --no-pull   # rebuild from cad/ as it is
 
 Needs ONSHAPE_API / ONSHAPE_ACCESS_KEY / ONSHAPE_SECRET_KEY in the environment.
 
@@ -14,6 +16,7 @@ closed with "closing_*" mates. Rather than renaming mates in the Onshape
 document, this script gives them those names in memory, by feature id (ids
 do not change when a mate is renamed). The Onshape document is not modified.
 """
+import argparse
 import copy
 import glob
 import os
@@ -24,6 +27,8 @@ from onshape_to_robot import export
 from onshape_to_robot.onshape_api.client import Client
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)  # simulation-and-cad/
+CAD = os.path.join(ROOT, "cad")  # onshape-to-robot's folder: config.json, outputs
 
 # 'Fastened 1' (servo horn <-> worm-1). Exported as the worm's revolute joint,
 # whose real axis is the servo's 'Revolute 1' inside the Servo MG995
@@ -174,35 +179,39 @@ def install_patches():
     Client.get_features = patched_get_features
 
 
-ZIP_FILES = [
-    "scene.xml", "gripper.xml", "gripper.urdf", "view_gripper.py",
-    "scene_ball.xml", "gripper_free.xml", "grab_ball.py", "README.md",
-]
+# The ready-to-run bundle: viewer scripts, models, URDF and meshes, in the
+# same layout as here (no build scripts or Onshape config)
+ZIP_GLOBS = ["README.md", "view_gripper.py", "grab.py", "models/*.xml", "models/*.urdf",
+             "cad/assets/*.stl"]
 
 
-def make_zip(path=os.path.join(HERE, "gripper_mujoco.zip")):
-    files = ZIP_FILES + sorted(
-        os.path.relpath(f, HERE) for f in glob.glob(os.path.join(HERE, "assets", "*.stl"))
-    )
+def make_zip(path=os.path.join(ROOT, "gripper_mujoco.zip")):
+    files = [os.path.relpath(f, ROOT) for g in ZIP_GLOBS
+             for f in sorted(glob.glob(os.path.join(ROOT, g)))]
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
         for f in files:
-            zf.write(os.path.join(HERE, f), os.path.join("gripper_mujoco", f))
+            zf.write(os.path.join(ROOT, f), os.path.join("gripper_mujoco", f))
     return path
 
 
 if __name__ == "__main__":
-    install_patches()
-    sys.argv = ["onshape-to-robot", HERE]
-    export.main()
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--no-pull", action="store_true",
+                        help="skip Onshape; rebuild from cad/gripper_raw.xml as it is")
+    args = parser.parse_args()
+    if not args.no_pull:
+        install_patches()
+        sys.argv = ["onshape-to-robot", CAD]
+        export.main()
 
     import build_model
-    import make_ball_scene
+    import make_grab_scenes
     import make_urdf
 
     for key, value in build_model.build().items():
         if key != "q_closed":
             print(f"{key}: {value}")
-    print("Ball scene:", make_ball_scene.build())
+    print("Grab scenes:", make_grab_scenes.build())
     print("Wrote", make_urdf.write())
     worst, gap = make_urdf.check()
     print(f"URDF vs MuJoCo at open/closed: {worst:.1e}; closing-hinge gap <= {gap * 1000:.2f} mm")

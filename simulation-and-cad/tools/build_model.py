@@ -31,6 +31,10 @@ import mujoco
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)  # simulation-and-cad/
+CAD = os.path.join(ROOT, "cad")  # Onshape export: config, raw model, meshes
+MODELS = os.path.join(ROOT, "models")  # built MuJoCo models and URDF
+MESH_DIR = os.path.relpath(os.path.join(CAD, "assets"), MODELS)  # from models/
 
 FINGERS = (1, 2, 3)
 PLA_DENSITY = 1240  # kg/m^3
@@ -230,7 +234,7 @@ def finger_gap(m, d):
     )
 
 
-def build(raw_path=os.path.join(HERE, "gripper_raw.xml")):
+def build(raw_path=os.path.join(CAD, "gripper_raw.xml")):
     fingers, bar, up, worm_point = measure(raw_path)
 
     # Reference (open) pose, shared by the three fingers
@@ -338,6 +342,7 @@ def build(raw_path=os.path.join(HERE, "gripper_raw.xml")):
         for inertial in body.findall("inertial"):
             body.remove(inertial)
     compiler = root.find("compiler")
+    compiler.set("meshdir", MESH_DIR)  # the model lives in models/
     compiler.set("inertiafromgeom", "true")
     compiler.set("inertiagrouprange", "3 3")  # collision geoms only
     option = ET.Element("option", integrator="implicitfast", timestep="0.002")
@@ -378,7 +383,7 @@ def build(raw_path=os.path.join(HERE, "gripper_raw.xml")):
     palm.set("quat", fmt(q_root))
     palm.set("pos", fmt(-rot @ worm_point))  # provisional, height fixed below
 
-    out = os.path.join(HERE, "gripper.xml")
+    out = os.path.join(MODELS, "gripper.xml")
     ET.indent(tree, "  ")
     tree.write(out, encoding="unicode", xml_declaration=False)
 
@@ -457,7 +462,7 @@ def build(raw_path=os.path.join(HERE, "gripper_raw.xml")):
         text = fp.read()
     with open(out, "w") as fp:
         fp.write('<?xml version="1.0" ?>\n' + text + "\n")
-    with open(os.path.join(HERE, "scene.xml"), "w") as fp:
+    with open(os.path.join(MODELS, "scene.xml"), "w") as fp:
         fp.write(SCENE)
 
     return {

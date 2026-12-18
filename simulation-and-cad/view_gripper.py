@@ -30,7 +30,7 @@ def main():
     )
     args = parser.parse_args()
 
-    model = mujoco.MjModel.from_xml_path(os.path.join(HERE, "scene.xml"))
+    model = mujoco.MjModel.from_xml_path(os.path.join(HERE, "models", "scene.xml"))
     data = mujoco.MjData(model)
     mujoco.mj_resetDataKeyframe(model, data, model.key("open").id)
 

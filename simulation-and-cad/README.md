@@ -3,22 +3,27 @@
 Three-finger worm-drive gripper, exported from the Onshape document
 "Gripper - Hackathon" (assembly "CAD") with onshape-to-robot.
 
-## CAD
-
-The CAD lives in Onshape:
-https://cad.onshape.com/documents/689395a4fb04c61b59f785c5/w/44ff1aece244cf56c4ff6745/e/019875996c18ca3de65d2a07
-
-`assets/` holds every part exported from it as STL (with onshape-to-robot's
-`.part` metadata). To pull the CAD again and rebuild everything here (models,
-URDF, zip), set ONSHAPE_API, ONSHAPE_ACCESS_KEY and ONSHAPE_SECRET_KEY, then:
-
 ```
-pip install onshape-to-robot mujoco scipy
-python3 export_gripper.py
+simulation-and-cad/
+├── view_gripper.py      open the gripper, drive its one motor
+├── grab.py              watch it grab a ball, a rock or a dumbbell
+├── gripper_mujoco.zip   ready-to-run bundle (scripts, models, URDF, meshes)
+├── cad/                 from Onshape
+│   ├── config.json      onshape-to-robot settings (document link)
+│   ├── gripper_raw.xml  onshape-to-robot's raw output
+│   └── assets/          STL of every part (+ .part metadata)
+├── models/
+│   ├── scene.xml        gripper above a floor, with stops (open this one)
+│   ├── gripper.xml      that gripper alone, to include in other scenes
+│   ├── gripper.urdf     the same gripper as a URDF
+│   ├── gripper_free.xml no finger limits, plus an up/down slide
+│   └── scene_ball.xml, scene_rock.xml, scene_dumbbell.xml
+└── tools/               rebuild everything from the CAD
+    ├── export_gripper.py   pull from Onshape, then run the steps below
+    ├── build_model.py      cad/gripper_raw.xml -> models/gripper.xml, scene.xml
+    ├── make_grab_scenes.py -> gripper_free.xml and the three object scenes
+    └── make_urdf.py        -> gripper.urdf
 ```
-
-`gripper_mujoco.zip` is the ready-to-share bundle: models, URDF, viewer
-scripts and meshes, without the build scripts.
 
 ## Run
 
@@ -28,33 +33,38 @@ python view_gripper.py          # move the "motor" slider (right panel > Control
 python view_gripper.py --demo   # opens and closes on its own
 ```
 
-On macOS use plain `python` (not `mjpython`).
-
-To watch it go down, grab a ball and lift it:
+To watch it go down, grab an object, lift it, put it back and let go:
 
 ```
-python grab_ball.py                      # 80 mm ball
-python grab_ball.py --ball-diameter 50   # another size, in mm
-python grab_ball.py --manual             # "lift" and "motor" sliders
+python grab.py                              # 80 mm ball
+python grab.py --object rock                # irregular rock
+python grab.py --object dumbbell            # 3 kg dumbbell
+python grab.py --ball-diameter 50           # another ball size, in mm
+python grab.py --object rock --rotate 90    # the rock turned another way
+python grab.py --object dumbbell --mass 2   # another mass, in kg
+python grab.py --manual                     # "lift" and "motor" sliders
+python grab.py --no-viewer                  # no window, just print the result
 ```
 
-Backspace in the viewer resets and replays the grab.
+Backspace in the viewer resets and replays the grab. On macOS use plain
+`python` (not `mjpython`).
 
-## Files
+## CAD
 
-- `scene.xml`: the gripper above a floor. Open this one.
-- `gripper.xml`: the gripper alone, to include in other scenes.
-- `gripper.urdf`: the same gripper as a URDF (see below).
-- `assets/`: the part meshes (STL) from Onshape.
-- `view_gripper.py`: opens the MuJoCo viewer.
-- `scene_ball.xml`, `gripper_free.xml`, `grab_ball.py`: the ball-grabbing
-  version (see below).
-- `export_gripper.py`, `config.json`: pull from Onshape and run the steps below.
-- `gripper_raw.xml`: onshape-to-robot's raw output.
-- `build_model.py`, `make_urdf.py`, `make_ball_scene.py`: turn the raw export
-  into `gripper.xml` + `scene.xml`, `gripper.urdf`, and the ball scene.
+The CAD lives in Onshape:
+https://cad.onshape.com/documents/689395a4fb04c61b59f785c5/w/44ff1aece244cf56c4ff6745/e/019875996c18ca3de65d2a07
 
-## How it moves
+`cad/assets/` holds every part exported from it as STL. To pull the CAD again
+and rebuild everything (models, URDF, zip), set ONSHAPE_API,
+ONSHAPE_ACCESS_KEY and ONSHAPE_SECRET_KEY, then:
+
+```
+pip install onshape-to-robot mujoco scipy
+python3 tools/export_gripper.py             # pull from Onshape and rebuild
+python3 tools/export_gripper.py --no-pull   # rebuild from cad/ without pulling
+```
+
+## How it moves (scene.xml)
 
 There is one control, `motor` (the worm, on the servo), from 0 (open) to
 4.05 rad (about 232 degrees, closed). The worm turns the three gears (ratio
@@ -78,42 +88,44 @@ Limits: the motor and its slider stop at that range; the base stops at 0 and
 well clear of the four-bar's dead point. Keyframes `open` and `closed` are in
 the viewer's Key panel.
 
-## Grabbing a ball (scene_ball.xml)
+## Grabbing objects (gripper_free.xml)
 
 `gripper_free.xml` is the same gripper with these changes:
 
 - **No finger joint limits.** The finger base and tip turn freely, and
-  collisions stop them: the ball, the floor, and the other fingers (a finger's
-  own parts and the palm don't collide with it, because they overlap at the
-  hinges). The tip spring rests at straight (0.3 N.m/rad), since there is no
-  stop to preload it against.
+  collisions stop them: the object, the floor, and the other fingers (a
+  finger's own parts and the palm don't collide with it, because they overlap
+  at the hinges). The tip spring rests at straight (0.3 N.m/rad), since there
+  is no stop to preload it against.
 - **The motor keeps a range:** 0 to 3.29 rad (189 degrees). That is as far as
   the four-bar can go if a finger's base is blocked straight away, while its
   transmission angle stays above 25 degrees, so it never reaches its dead point.
   With nothing to grab, the fingers swing in straight and stop 17 mm apart.
 - **A `lift` slide** moves the whole gripper up and down (-0.25 to +0.05 m).
 
-The grab: go down until the fingertips are 15 mm above the floor, close the
-motor fully, lift, hold, put the ball back and open. The fingers swing in
-straight until they touch the ball, then the tips curl under it and carry it. While it is held, the ball slowly rolls up toward the palm as the bases
-keep swinging in; in the demo's 6 s hold it is still on the fingertips, and
-after about 8 s it settles against the palm and both parts of all three
-fingers. Balls from 30 to 110 mm (60 g) are all lifted. Small ones
-are held by the fingertips only, with a lighter grip.
+The grab: go down until the fingertips are just above the floor, close the
+motor fully, lift, hold for 6 s, put the object back and open. The fingers
+swing in straight until they touch the object, then the tips curl around it.
+
+| Object | What happens |
+|---|---|
+| Ball, 80 mm, 60 g | Lifted. The tips curl under it; held longer than the demo's 6 s, it rolls up against the palm and both parts of all three fingers. Balls from 30 to 110 mm are lifted too; 40 mm and smaller are pinched by the straight fingertips, with a lighter grip. |
+| Rock, 102 g, about 98 x 67 x 48 mm | Lifted. Lumpy and non-convex (five faceted lumps), resting off-centre on the floor, so each finger stops at a different angle. |
+| Dumbbell, 3 kg, lying down | **Not held.** The handle (30 mm, 130 mm between 87 mm hexagonal heads) lies square to one finger, which wraps it from one side while the other two wrap from the other; the fingers close part-way first so they fit between the heads. It lifts, then slips out: only the fingertips reach under the handle, and the weight straightens them while the finger bases swing further in (they have no stop). Up to 2 kg is held (`--mass 2`); 2.5 kg and 3 kg slip. |
 
 ## URDF
 
-`gripper.urdf` has the same links, meshes, masses and limits. URDF cannot
-hold closed loops or springs, so `worm` is its only free joint and every
-other joint follows it with `<mimic>`: the gears at their exact ratio, the
-finger joints in a straight line from open to closed (so base and tip move
-together, rather than one after the other as in MuJoCo). The four-bar's
-closing hinge (link_2 to phalanx_2) is not in the URDF; it stays within
-1 mm along the way.
+`models/gripper.urdf` has the same links, meshes, masses and limits as
+`gripper.xml`. URDF cannot hold closed loops or springs, so `worm` is its only
+free joint and every other joint follows it with `<mimic>`: the gears at their
+exact ratio, the finger joints in a straight line from open to closed (so base
+and tip move together, rather than one after the other as in MuJoCo). The
+four-bar's closing hinge (link_2 to phalanx_2) is not in the URDF; it stays
+within 1 mm along the way.
 
 `base_link` is on the top face of the gripper mount, on the worm axis, with
-z pointing toward the fingertips. Mesh paths are relative (`assets/*.stl`);
-for ROS, change them to `package://<your_package>/assets/...`.
+z pointing toward the fingertips. Mesh paths are relative to the URDF
+(`../cad/assets/*.stl`); for ROS, change them to `package://` paths.
 
 ## Differences from the CAD
 
@@ -134,4 +146,6 @@ for ROS, change them to `package://<your_package>/assets/...`.
 - The worm in the CAD has a single-start thread (3 mm lead), which would turn
   the 30-tooth gears 30:1. The model uses the 0.1 (10:1) from the CAD's gear
   relation.
-- The motor travel (about 232 degrees) is more than a standard MG995's 180.
+- The gears are ideal: no friction, no backlash, and they never break. The
+  motor travel (about 232 degrees in scene.xml) is more than a standard
+  MG995's 180.

@@ -11,8 +11,8 @@ curls). The four-bar's closing hinge (link_2 - phalanx_2) is not modelled;
 along the way it stays within the small gap reported by check().
 
 Frame: base_link is at the top face of the gripper mount, on the worm axis,
-with z pointing toward the fingertips. Mesh paths are relative
-(assets/*.stl); for ROS, replace them with package://<your_package>/assets/.
+with z pointing toward the fingertips. Mesh paths are relative to the URDF
+(../cad/assets/*.stl); for ROS, replace them with package:// paths.
 """
 import math
 import os
@@ -22,6 +22,10 @@ import mujoco
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)  # simulation-and-cad/
+CAD = os.path.join(ROOT, "cad")  # Onshape export: config, raw model, meshes
+MODELS = os.path.join(ROOT, "models")  # built MuJoCo models and URDF
+MESH_DIR = os.path.relpath(os.path.join(CAD, "assets"), MODELS)  # from models/
 MOTOR_VELOCITY = 6.0  # rad/s, about an MG995 (0.17 s / 60 deg)
 MOTOR_EFFORT = 0.9  # N.m
 
@@ -78,8 +82,8 @@ def base_frame(m, d):
     return np.array([0.0, 0.0, top]), np.diag([1.0, -1.0, -1.0])
 
 
-def write(path=os.path.join(HERE, "gripper.urdf")):
-    xml_path = os.path.join(HERE, "gripper.xml")
+def write(path=os.path.join(MODELS, "gripper.urdf")):
+    xml_path = os.path.join(MODELS, "gripper.xml")
     tree = ET.parse(xml_path)
     root = tree.getroot()
     m = mujoco.MjModel.from_xml_path(xml_path)
@@ -138,7 +142,7 @@ def write(path=os.path.join(HERE, "gripper.urdf")):
             ET.SubElement(
                 ET.SubElement(el, "geometry"),
                 "mesh",
-                filename=f"assets/{mesh_file[geom.get('mesh')]}",
+                filename=f"{MESH_DIR}/{mesh_file[geom.get('mesh')]}",
             )
             if kind == "visual" and geom.get("material"):
                 ET.SubElement(el, "material", name=geom.get("material"))
@@ -183,12 +187,12 @@ def write(path=os.path.join(HERE, "gripper.urdf")):
     return path
 
 
-def check(urdf_path=os.path.join(HERE, "gripper.urdf")):
+def check(urdf_path=os.path.join(MODELS, "gripper.urdf")):
     """Forward kinematics of the URDF vs the MuJoCo model at open/closed, and
     the largest gap at the (unmodelled) four-bar closing hinge on the way."""
     robot = ET.parse(urdf_path).getroot()
     joints = {j.find("child").get("link"): j for j in robot.findall("joint")}
-    m = mujoco.MjModel.from_xml_path(os.path.join(HERE, "gripper.xml"))
+    m = mujoco.MjModel.from_xml_path(os.path.join(MODELS, "gripper.xml"))
     d = mujoco.MjData(m)
 
     def fk(worm):

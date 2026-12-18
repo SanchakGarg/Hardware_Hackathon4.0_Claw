@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
 <mujoco model="gripper">
-  <compiler angle="radian" meshdir="assets" autolimits="true" inertiafromgeom="true" inertiagrouprange="3 3" />
-  <option integrator="implicitfast" timestep="0.002" />
+  <compiler angle="radian" meshdir="../cad/assets" autolimits="true" inertiafromgeom="true" inertiagrouprange="3 3" />
+  <option integrator="implicitfast" timestep="0.002" cone="elliptic" impratio="10" />
   <default>
     <default class="gripper">
       <joint frictionloss="0.001" armature="1e-5" damping="0.002" solreflimit="0.004 1" solimplimit="0.99 0.999 0.0001" />
@@ -10,13 +10,14 @@
         <geom type="mesh" contype="0" conaffinity="0" group="2" />
       </default>
       <default class="collision">
-        <geom group="3" density="1240" contype="2" conaffinity="1" />
+        <geom group="3" density="1240" contype="16" conaffinity="1" />
       </default>
     </default>
   </default>
   <worldbody>
     <!-- Link palm_1 -->
     <body name="palm_1" pos="-0.0945896 0.0394097 0.25075" quat="0.707107 -0.707107 8.75557e-18 0" childclass="gripper">
+      <joint name="lift" type="slide" axis="-1.23822e-17 -1 -7.666e-35" range="-0.25 0.05" damping="5" armature="0" frictionloss="0" />
       <!-- Part palm_1 -->
       <geom type="mesh" class="visual" pos="0.0947061 0.011 -0.0393418" quat="0.707107 0.707107 0 -0" mesh="palm_1" material="palm_1_material" />
       <geom type="mesh" class="collision" pos="0.0947061 0.011 -0.0393418" quat="0.707107 0.707107 0 -0" mesh="palm_1" material="palm_1_material" />
@@ -41,7 +42,7 @@
       <!-- Link worm_1 -->
       <body name="worm_1" pos="0.0945896 -0.0402 -0.0394097" quat="0.673592 0.673592 0.215113 -0.215113">
         <!-- Joint from palm_1 to worm_1 -->
-        <joint axis="0 0 1" name="worm" type="hinge" range="0 4.05337" armature="0.002" />
+        <joint axis="0 0 1" name="worm" type="hinge" range="0 3.29261" armature="0.002" />
         <!-- Part worm_1__mx28_retain_1_solid1 -->
         <geom type="mesh" class="visual" pos="-0.0448036 0.0436341 0.0368856" quat="0.353553 -0.353553 0.612372 -0.612372" mesh="worm_1__mx28_retain_1_solid1" material="worm_1__mx28_retain_1_solid1_material" />
         <geom type="mesh" class="collision" pos="-0.0448036 0.0436341 0.0368856" quat="0.353553 -0.353553 0.612372 -0.612372" mesh="worm_1__mx28_retain_1_solid1" material="worm_1__mx28_retain_1_solid1_material" />
@@ -49,7 +50,7 @@
       <!-- Link gear_30x4_1 -->
       <body name="gear_30x4_1" pos="0.0697137 -0.01801 -0.0413418" quat="1.3785e-08 0.735188 0.677864 -1.271e-08">
         <!-- Joint from palm_1 to gear_30x4_1 -->
-        <joint axis="0 0 1" name="gear1" type="hinge" range="-0.413444 0.0523599" />
+        <joint axis="0 0 1" name="gear1" type="hinge" />
         <!-- Part gear_30x4_1 -->
         <geom type="mesh" class="visual" pos="0 0 -0.002" quat="0.5 -0.5 -0.5 -0.5" mesh="gear_30x4_1" material="gear_30x4_1_material" />
         <geom type="mesh" class="collision" pos="0 0 -0.002" quat="0.5 -0.5 -0.5 -0.5" mesh="gear_30x4_1" material="gear_30x4_1_material" />
@@ -57,7 +58,7 @@
       <!-- Link gear_30x4_1_2 -->
       <body name="gear_30x4_1_2" pos="0.10547 -0.01801 -0.0166978" quat="0.865004 0.0242782 -0.49941 -0.042051">
         <!-- Joint from palm_1 to gear_30x4_1_2 -->
-        <joint axis="0 0 1" name="gear2" type="hinge" range="-0.413444 0.0523599" />
+        <joint axis="0 0 1" name="gear2" type="hinge" />
         <!-- Part gear_30x4_1_2 -->
         <geom type="mesh" class="visual" pos="0 0 -0.002" quat="0.5 0.5 0.5 -0.5" mesh="gear_30x4_1" material="gear_30x4_1_material" />
         <geom type="mesh" class="collision" pos="0 0 -0.002" quat="0.5 0.5 0.5 -0.5" mesh="gear_30x4_1" material="gear_30x4_1_material" />
@@ -65,7 +66,7 @@
       <!-- Link gear_30x4_1_3 -->
       <body name="gear_30x4_1_3" pos="0.108934 -0.01801 -0.0599859" quat="0.567432 0.377722 0.327607 0.654233">
         <!-- Joint from palm_1 to gear_30x4_1_3 -->
-        <joint axis="0 0 1" name="gear3" type="hinge" range="-0.413444 0.0523599" />
+        <joint axis="0 0 1" name="gear3" type="hinge" />
         <!-- Part gear_30x4_1_3 -->
         <geom type="mesh" class="visual" pos="2.44719e-05 0 -0.002" quat="0.5 -0.5 -0.5 -0.5" mesh="gear_30x4_1" material="gear_30x4_1_material" />
         <geom type="mesh" class="collision" pos="2.44719e-05 0 -0.002" quat="0.5 -0.5 -0.5 -0.5" mesh="gear_30x4_1" material="gear_30x4_1_material" />
@@ -73,24 +74,24 @@
       <!-- Link phalanx_1_1 -->
       <body name="phalanx_1_1" pos="0.12363 -0.00795 -0.00524349" quat="0.444691 -0.395918 0.770226 -0.228583">
         <!-- Joint from palm_1 to phalanx_1_1 -->
-        <joint axis="0 0 1" name="f2_proximal" type="hinge" range="-0.436332 0.0523599" damping="0.005" />
+        <joint axis="0 0 1" name="f2_proximal" type="hinge" damping="0.005" />
         <!-- Part phalanx_1_1 -->
         <geom type="mesh" class="visual" pos="-0.0106143 -0 0.007" quat="0 1 -0 0" mesh="phalanx_1_1" material="phalanx_1_1_material" />
-        <geom type="mesh" class="collision" pos="-0.0106143 -0 0.007" quat="0 1 -0 0" mesh="phalanx_1_1" material="phalanx_1_1_material" />
+        <geom type="mesh" class="collision" pos="-0.0106143 -0 0.007" quat="0 1 -0 0" mesh="phalanx_1_1" material="phalanx_1_1_material" contype="4" conaffinity="11" />
         <!-- Link link_1_1 -->
         <body name="link_1_1" pos="0 0 -0.012" quat="0 0.648896 -0.760876 0">
           <!-- Joint from phalanx_1_1 to link_1_1 -->
-          <joint axis="0 0 1" name="f2_crank" type="hinge" range="-0.0523599 0.548303" />
+          <joint axis="0 0 1" name="f2_crank" type="hinge" />
           <!-- Part link_1_1 -->
           <geom type="mesh" class="visual" pos="0 -0 -0.0045" quat="0.5 0.5 0.5 -0.5" mesh="link_1_1" material="link_1_1_material" />
-          <geom type="mesh" class="collision" pos="0 -0 -0.0045" quat="0.5 0.5 0.5 -0.5" mesh="link_1_1" material="link_1_1_material" />
+          <geom type="mesh" class="collision" pos="0 -0 -0.0045" quat="0.5 0.5 0.5 -0.5" mesh="link_1_1" material="link_1_1_material" contype="4" conaffinity="11" />
           <!-- Link link_2_1 -->
           <body name="link_2_1" pos="0.03 -0 -0.006" quat="0 0.673281 0.739386 0">
             <!-- Joint from link_1_1 to link_2_1 -->
-            <joint axis="0 0 1" name="f2_coupler" type="hinge" range="-0.0523599 0.592685" />
+            <joint axis="0 0 1" name="f2_coupler" type="hinge" />
             <!-- Part link_2_1 -->
             <geom type="mesh" class="visual" pos="0.0632211 0.0005 -0.004" quat="1 -0 0 0" mesh="link_2_1" material="link_2_1_material" />
-            <geom type="mesh" class="collision" pos="0.0632211 0.0005 -0.004" quat="1 -0 0 0" mesh="link_2_1" material="link_2_1_material" />
+            <geom type="mesh" class="collision" pos="0.0632211 0.0005 -0.004" quat="1 -0 0 0" mesh="link_2_1" material="link_2_1_material" contype="4" conaffinity="11" />
             <!-- Frame closing_f2_loop_1 -->
             <site group="3" name="closing_f2_loop_1" pos="0.061 0 -0.004" quat="0 1 0 0" />
             <!-- Frame closing_f2_loop_1_z -->
@@ -100,10 +101,10 @@
         <!-- Link phalanx_2_1 -->
         <body name="phalanx_2_1" pos="-0.0679934 -6.61916e-06 -0.016" quat="0 -0.650772 0.759273 -0">
           <!-- Joint from phalanx_1_1 to phalanx_2_1 -->
-          <joint axis="0 0 1" name="f2_distal" type="hinge" range="0 1.0611" stiffness="0.05" springref="-0.523599" />
+          <joint axis="0 0 1" name="f2_distal" type="hinge" stiffness="0.3" springref="0" />
           <!-- Part phalanx_2_1 -->
           <geom type="mesh" class="visual" pos="-0.0045 0.0619998 -0.008" quat="0.5 -0.5 -0.5 -0.5" mesh="phalanx_2_1" material="phalanx_2_1_material" />
-          <geom type="mesh" class="collision" pos="-0.0045 0.0619998 -0.008" quat="0.5 -0.5 -0.5 -0.5" mesh="phalanx_2_1" material="phalanx_2_1_material" />
+          <geom type="mesh" class="collision" pos="-0.0045 0.0619998 -0.008" quat="0.5 -0.5 -0.5 -0.5" mesh="phalanx_2_1" material="phalanx_2_1_material" contype="4" conaffinity="11" />
           <!-- Frame closing_f2_loop_2 -->
           <site group="3" name="closing_f2_loop_2" pos="0.0135946 -0.00633927 -0.006" quat="0.707107 0 -0 0.707107" />
           <!-- Frame closing_f2_loop_2_z -->
@@ -113,24 +114,24 @@
       <!-- Link phalanx_1_1_2 -->
       <body name="phalanx_1_1_2" pos="0.12363 -0.00795 -0.0734402" quat="0.395918 -0.444691 0.228583 -0.770226">
         <!-- Joint from palm_1 to phalanx_1_1_2 -->
-        <joint axis="0 0 1" name="f3_proximal" type="hinge" range="-0.0523599 0.436332" damping="0.005" />
+        <joint axis="0 0 1" name="f3_proximal" type="hinge" damping="0.005" />
         <!-- Part phalanx_1_1_2 -->
         <geom type="mesh" class="visual" pos="-0.0106143 0 -0.023" quat="1 0 -0 0" mesh="phalanx_1_1" material="phalanx_1_1_material" />
-        <geom type="mesh" class="collision" pos="-0.0106143 0 -0.023" quat="1 0 -0 0" mesh="phalanx_1_1" material="phalanx_1_1_material" />
+        <geom type="mesh" class="collision" pos="-0.0106143 0 -0.023" quat="1 0 -0 0" mesh="phalanx_1_1" material="phalanx_1_1_material" contype="8" conaffinity="7" />
         <!-- Link link_1_1_2 -->
         <body name="link_1_1_2" pos="-0 0 -0.012" quat="0 -0.648896 -0.760876 0">
           <!-- Joint from phalanx_1_1_2 to link_1_1_2 -->
-          <joint axis="0 0 1" name="f3_crank" type="hinge" range="-0.548303 0.0523599" />
+          <joint axis="0 0 1" name="f3_crank" type="hinge" />
           <!-- Part link_1_1_2 -->
           <geom type="mesh" class="visual" pos="0 -0 -0.0035" quat="0.5 -0.5 -0.5 -0.5" mesh="link_1_1" material="link_1_1_material" />
-          <geom type="mesh" class="collision" pos="0 -0 -0.0035" quat="0.5 -0.5 -0.5 -0.5" mesh="link_1_1" material="link_1_1_material" />
+          <geom type="mesh" class="collision" pos="0 -0 -0.0035" quat="0.5 -0.5 -0.5 -0.5" mesh="link_1_1" material="link_1_1_material" contype="8" conaffinity="7" />
           <!-- Link link_2_1_2 -->
           <body name="link_2_1_2" pos="0.03 0 -0.006" quat="0 -0.673281 0.739387 0">
             <!-- Joint from link_1_1_2 to link_2_1_2 -->
-            <joint axis="0 0 1" name="f3_coupler" type="hinge" range="-0.592685 0.0523599" />
+            <joint axis="0 0 1" name="f3_coupler" type="hinge" />
             <!-- Part link_2_1_2 -->
             <geom type="mesh" class="visual" pos="0.0632211 -0.0005 0" quat="0 1 0 0" mesh="link_2_1" material="link_2_1_material" />
-            <geom type="mesh" class="collision" pos="0.0632211 -0.0005 0" quat="0 1 0 0" mesh="link_2_1" material="link_2_1_material" />
+            <geom type="mesh" class="collision" pos="0.0632211 -0.0005 0" quat="0 1 0 0" mesh="link_2_1" material="link_2_1_material" contype="8" conaffinity="7" />
             <!-- Frame closing_f3_loop_2 -->
             <site group="3" name="closing_f3_loop_2" pos="0.061 0 -0" quat="0 0.707107 -0.707107 0" />
             <!-- Frame closing_f3_loop_2_z -->
@@ -140,10 +141,10 @@
         <!-- Link phalanx_2_1_2 -->
         <body name="phalanx_2_1_2" pos="-0.0679934 6.61916e-06 0" quat="0.650773 0 0 0.759272">
           <!-- Joint from phalanx_1_1_2 to phalanx_2_1_2 -->
-          <joint axis="0 0 1" name="f3_distal" type="hinge" range="0 1.0611" stiffness="0.05" springref="-0.523599" />
+          <joint axis="0 0 1" name="f3_distal" type="hinge" stiffness="0.3" springref="0" />
           <!-- Part phalanx_2_1_2 -->
           <geom type="mesh" class="visual" pos="-0.0045 0.0619998 -0.008" quat="0.5 -0.5 -0.5 -0.5" mesh="phalanx_2_1" material="phalanx_2_1_material" />
-          <geom type="mesh" class="collision" pos="-0.0045 0.0619998 -0.008" quat="0.5 -0.5 -0.5 -0.5" mesh="phalanx_2_1" material="phalanx_2_1_material" />
+          <geom type="mesh" class="collision" pos="-0.0045 0.0619998 -0.008" quat="0.5 -0.5 -0.5 -0.5" mesh="phalanx_2_1" material="phalanx_2_1_material" contype="8" conaffinity="7" />
           <!-- Frame closing_f3_loop_1 -->
           <site group="3" name="closing_f3_loop_1" pos="0.0135946 -0.00633927 -0.006" quat="0 1 0 0" />
           <!-- Frame closing_f3_loop_1_z -->
@@ -153,24 +154,24 @@
       <!-- Link phalanx_1_1_3 -->
       <body name="phalanx_1_1_3" pos="0.0507139 -0.00795 -0.0473418" quat="0 0.889381 -0.457167 0">
         <!-- Joint from palm_1 to phalanx_1_1_3 -->
-        <joint axis="0 0 1" name="f1_proximal" type="hinge" range="-0.0523599 0.436332" damping="0.005" />
+        <joint axis="0 0 1" name="f1_proximal" type="hinge" damping="0.005" />
         <!-- Part phalanx_1_1_3 -->
         <geom type="mesh" class="visual" pos="-0.0106143 0 -0.023" quat="1 -0 0 -0" mesh="phalanx_1_1" material="phalanx_1_1_material" />
-        <geom type="mesh" class="collision" pos="-0.0106143 0 -0.023" quat="1 -0 0 -0" mesh="phalanx_1_1" material="phalanx_1_1_material" />
+        <geom type="mesh" class="collision" pos="-0.0106143 0 -0.023" quat="1 -0 0 -0" mesh="phalanx_1_1" material="phalanx_1_1_material" contype="2" conaffinity="13" />
         <!-- Link link_1_1_3 -->
         <body name="link_1_1_3" pos="0 0 -0.012" quat="0 0.648896 0.760876 0">
           <!-- Joint from phalanx_1_1_3 to link_1_1_3 -->
-          <joint axis="0 0 1" name="f1_crank" type="hinge" range="-0.548303 0.0523599" />
+          <joint axis="0 0 1" name="f1_crank" type="hinge" />
           <!-- Part link_1_1_3 -->
           <geom type="mesh" class="visual" pos="0 -0 -0.0035" quat="0.5 -0.5 -0.5 -0.5" mesh="link_1_1" material="link_1_1_material" />
-          <geom type="mesh" class="collision" pos="0 -0 -0.0035" quat="0.5 -0.5 -0.5 -0.5" mesh="link_1_1" material="link_1_1_material" />
+          <geom type="mesh" class="collision" pos="0 -0 -0.0035" quat="0.5 -0.5 -0.5 -0.5" mesh="link_1_1" material="link_1_1_material" contype="2" conaffinity="13" />
           <!-- Link link_2_1_3 -->
           <body name="link_2_1_3" pos="0.03 -0 -0.006" quat="0 0.673281 -0.739386 0">
             <!-- Joint from link_1_1_3 to link_2_1_3 -->
-            <joint axis="0 0 1" name="f1_coupler" type="hinge" range="-0.592685 0.0523599" />
+            <joint axis="0 0 1" name="f1_coupler" type="hinge" />
             <!-- Part link_2_1_3 -->
             <geom type="mesh" class="visual" pos="0.0632211 -0.0005 0" quat="0 1 0 0" mesh="link_2_1" material="link_2_1_material" />
-            <geom type="mesh" class="collision" pos="0.0632211 -0.0005 0" quat="0 1 0 0" mesh="link_2_1" material="link_2_1_material" />
+            <geom type="mesh" class="collision" pos="0.0632211 -0.0005 0" quat="0 1 0 0" mesh="link_2_1" material="link_2_1_material" contype="2" conaffinity="13" />
             <!-- Frame closing_f1_loop_2 -->
             <site group="3" name="closing_f1_loop_2" pos="0.061 0 0" quat="0 0.707107 -0.707107 0" />
             <!-- Frame closing_f1_loop_2_z -->
@@ -180,10 +181,10 @@
         <!-- Link phalanx_2_1_3 -->
         <body name="phalanx_2_1_3" pos="-0.0679934 6.61916e-06 0" quat="0.650773 0 0 0.759272">
           <!-- Joint from phalanx_1_1_3 to phalanx_2_1_3 -->
-          <joint axis="0 0 1" name="f1_distal" type="hinge" range="0 1.0611" stiffness="0.05" springref="-0.523599" />
+          <joint axis="0 0 1" name="f1_distal" type="hinge" stiffness="0.3" springref="0" />
           <!-- Part phalanx_2_1_3 -->
           <geom type="mesh" class="visual" pos="-0.0045 0.0619998 -0.008" quat="0.5 -0.5 -0.5 -0.5" mesh="phalanx_2_1" material="phalanx_2_1_material" />
-          <geom type="mesh" class="collision" pos="-0.0045 0.0619998 -0.008" quat="0.5 -0.5 -0.5 -0.5" mesh="phalanx_2_1" material="phalanx_2_1_material" />
+          <geom type="mesh" class="collision" pos="-0.0045 0.0619998 -0.008" quat="0.5 -0.5 -0.5 -0.5" mesh="phalanx_2_1" material="phalanx_2_1_material" contype="2" conaffinity="13" />
           <!-- Frame closing_f1_loop_1 -->
           <site group="3" name="closing_f1_loop_1" pos="0.0135946 -0.00633927 -0.006" quat="0 1 0 0" />
           <!-- Frame closing_f1_loop_1_z -->
@@ -217,7 +218,8 @@
     <material name="phalanx_2_1_material" rgba="1 1 1 1" />
   </asset>
   <actuator>
-    <position name="motor" joint="worm" kp="10" dampratio="1" ctrlrange="0 4.05337" forcerange="-0.9 0.9" />
+    <position name="motor" joint="worm" kp="10" dampratio="1" ctrlrange="0 3.29261" forcerange="-0.9 0.9" />
+    <position name="lift" joint="lift" kp="3000" dampratio="1" ctrlrange="-0.25 0.05" forcerange="-60 60" />
   </actuator>
   <equality>
     <connect site1="closing_f2_loop_1" site2="closing_f2_loop_2" solref="0.004 1" solimp="0.99 0.999 0.0001" />
@@ -250,8 +252,4 @@
       <joint joint="gear3" coef="-2.3" />
     </fixed>
   </tendon>
-  <keyframe>
-    <key name="open" qpos="0 -0 -0 -0 -0 0 -0 0 0 -0 0 0 0 -0 0 0" ctrl="0" />
-    <key name="closed" qpos="4.05337 -0.405337 -0.405337 -0.405337 -0.436332 0.495943 0.540325 1.00874 0.436332 -0.495943 -0.540325 1.00874 0.436332 -0.495943 -0.540325 1.00874" ctrl="4.05337" />
-  </keyframe>
 </mujoco>

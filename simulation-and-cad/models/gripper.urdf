@@ -51,92 +51,92 @@
     <visual>
       <origin xyz="0.0947061 0.011 -0.0393418" rpy="1.57079633 0 0" />
       <geometry>
-        <mesh filename="assets/palm_1.stl" />
+        <mesh filename="../cad/assets/palm_1.stl" />
       </geometry>
       <material name="palm_1_material" />
     </visual>
     <collision>
       <origin xyz="0.0947061 0.011 -0.0393418" rpy="1.57079633 0 0" />
       <geometry>
-        <mesh filename="assets/palm_1.stl" />
+        <mesh filename="../cad/assets/palm_1.stl" />
       </geometry>
     </collision>
     <visual>
       <origin xyz="0.0747061 -0.0371 -0.0739835" rpy="-3.14159265 1.04719674 -3.14159265" />
       <geometry>
-        <mesh filename="assets/standoff_1.stl" />
+        <mesh filename="../cad/assets/standoff_1.stl" />
       </geometry>
       <material name="standoff_1_material" />
     </visual>
     <collision>
       <origin xyz="0.0747061 -0.0371 -0.0739835" rpy="-3.14159265 1.04719674 -3.14159265" />
       <geometry>
-        <mesh filename="assets/standoff_1.stl" />
+        <mesh filename="../cad/assets/standoff_1.stl" />
       </geometry>
     </collision>
     <visual>
       <origin xyz="0.0747061 -0.0371 -0.00470083" rpy="0 -0 0" />
       <geometry>
-        <mesh filename="assets/standoff_1.stl" />
+        <mesh filename="../cad/assets/standoff_1.stl" />
       </geometry>
       <material name="standoff_1_material" />
     </visual>
     <collision>
       <origin xyz="0.0747061 -0.0371 -0.00470083" rpy="0 -0 0" />
       <geometry>
-        <mesh filename="assets/standoff_1.stl" />
+        <mesh filename="../cad/assets/standoff_1.stl" />
       </geometry>
     </collision>
     <visual>
       <origin xyz="0.134706 -0.0371 -0.0393418" rpy="0 1.57079633 -0" />
       <geometry>
-        <mesh filename="assets/standoff_1.stl" />
+        <mesh filename="../cad/assets/standoff_1.stl" />
       </geometry>
       <material name="standoff_1_material" />
     </visual>
     <collision>
       <origin xyz="0.134706 -0.0371 -0.0393418" rpy="0 1.57079633 -0" />
       <geometry>
-        <mesh filename="assets/standoff_1.stl" />
+        <mesh filename="../cad/assets/standoff_1.stl" />
       </geometry>
     </collision>
     <visual>
       <origin xyz="0 0 0" rpy="0 -0 0" />
       <geometry>
-        <mesh filename="assets/gripper_mount.stl" />
+        <mesh filename="../cad/assets/gripper_mount.stl" />
       </geometry>
       <material name="gripper_mount_material" />
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 -0 0" />
       <geometry>
-        <mesh filename="assets/gripper_mount.stl" />
+        <mesh filename="../cad/assets/gripper_mount.stl" />
       </geometry>
     </collision>
     <visual>
       <origin xyz="0.0945896 -0.0402 -0.0394097" rpy="3.14159265 0.618228229 0" />
       <geometry>
-        <mesh filename="assets/part_1.stl" />
+        <mesh filename="../cad/assets/part_1.stl" />
       </geometry>
       <material name="part_1_material" />
     </visual>
     <collision>
       <origin xyz="0.0945896 -0.0402 -0.0394097" rpy="3.14159265 0.618228229 0" />
       <geometry>
-        <mesh filename="assets/part_1.stl" />
+        <mesh filename="../cad/assets/part_1.stl" />
       </geometry>
     </collision>
     <visual>
       <origin xyz="0.0996546 -0.08768 -0.0481826" rpy="0 1.04719674 0" />
       <geometry>
-        <mesh filename="assets/part_1__2.stl" />
+        <mesh filename="../cad/assets/part_1__2.stl" />
       </geometry>
       <material name="part_1__2_material" />
     </visual>
     <collision>
       <origin xyz="0.0996546 -0.08768 -0.0481826" rpy="0 1.04719674 0" />
       <geometry>
-        <mesh filename="assets/part_1__2.stl" />
+        <mesh filename="../cad/assets/part_1__2.stl" />
       </geometry>
     </collision>
   </link>
@@ -156,14 +156,14 @@
     <visual>
       <origin xyz="-0.0448036 0.0436341 0.0368856" rpy="-1.57079633 -0 -2.09439544" />
       <geometry>
-        <mesh filename="assets/worm_1__mx28_retain_1_solid1.stl" />
+        <mesh filename="../cad/assets/worm_1__mx28_retain_1_solid1.stl" />
       </geometry>
       <material name="worm_1__mx28_retain_1_solid1_material" />
     </visual>
     <collision>
       <origin xyz="-0.0448036 0.0436341 0.0368856" rpy="-1.57079633 -0 -2.09439544" />
       <geometry>
-        <mesh filename="assets/worm_1__mx28_retain_1_solid1.stl" />
+        <mesh filename="../cad/assets/worm_1__mx28_retain_1_solid1.stl" />
       </geometry>
     </collision>
   </link>
@@ -184,14 +184,14 @@
     <visual>
       <origin xyz="0 0 -0.002" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/gear_30x4_1.stl" />
+        <mesh filename="../cad/assets/gear_30x4_1.stl" />
       </geometry>
       <material name="gear_30x4_1_material" />
     </visual>
     <collision>
       <origin xyz="0 0 -0.002" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/gear_30x4_1.stl" />
+        <mesh filename="../cad/assets/gear_30x4_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -212,14 +212,14 @@
     <visual>
       <origin xyz="0 0 -0.002" rpy="0 1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/gear_30x4_1.stl" />
+        <mesh filename="../cad/assets/gear_30x4_1.stl" />
       </geometry>
       <material name="gear_30x4_1_material" />
     </visual>
     <collision>
       <origin xyz="0 0 -0.002" rpy="0 1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/gear_30x4_1.stl" />
+        <mesh filename="../cad/assets/gear_30x4_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -240,14 +240,14 @@
     <visual>
       <origin xyz="2.44719e-05 0 -0.002" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/gear_30x4_1.stl" />
+        <mesh filename="../cad/assets/gear_30x4_1.stl" />
       </geometry>
       <material name="gear_30x4_1_material" />
     </visual>
     <collision>
       <origin xyz="2.44719e-05 0 -0.002" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/gear_30x4_1.stl" />
+        <mesh filename="../cad/assets/gear_30x4_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -268,14 +268,14 @@
     <visual>
       <origin xyz="-0.0106143 -0 0.007" rpy="3.14159265 -0 0" />
       <geometry>
-        <mesh filename="assets/phalanx_1_1.stl" />
+        <mesh filename="../cad/assets/phalanx_1_1.stl" />
       </geometry>
       <material name="phalanx_1_1_material" />
     </visual>
     <collision>
       <origin xyz="-0.0106143 -0 0.007" rpy="3.14159265 -0 0" />
       <geometry>
-        <mesh filename="assets/phalanx_1_1.stl" />
+        <mesh filename="../cad/assets/phalanx_1_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -296,14 +296,14 @@
     <visual>
       <origin xyz="0 -0 -0.0045" rpy="0 1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/link_1_1.stl" />
+        <mesh filename="../cad/assets/link_1_1.stl" />
       </geometry>
       <material name="link_1_1_material" />
     </visual>
     <collision>
       <origin xyz="0 -0 -0.0045" rpy="0 1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/link_1_1.stl" />
+        <mesh filename="../cad/assets/link_1_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -324,14 +324,14 @@
     <visual>
       <origin xyz="0.0632211 0.0005 -0.004" rpy="0 -0 0" />
       <geometry>
-        <mesh filename="assets/link_2_1.stl" />
+        <mesh filename="../cad/assets/link_2_1.stl" />
       </geometry>
       <material name="link_2_1_material" />
     </visual>
     <collision>
       <origin xyz="0.0632211 0.0005 -0.004" rpy="0 -0 0" />
       <geometry>
-        <mesh filename="assets/link_2_1.stl" />
+        <mesh filename="../cad/assets/link_2_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -352,14 +352,14 @@
     <visual>
       <origin xyz="-0.0045 0.0619998 -0.008" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/phalanx_2_1.stl" />
+        <mesh filename="../cad/assets/phalanx_2_1.stl" />
       </geometry>
       <material name="phalanx_2_1_material" />
     </visual>
     <collision>
       <origin xyz="-0.0045 0.0619998 -0.008" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/phalanx_2_1.stl" />
+        <mesh filename="../cad/assets/phalanx_2_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -380,14 +380,14 @@
     <visual>
       <origin xyz="-0.0106143 0 -0.023" rpy="0 -0 0" />
       <geometry>
-        <mesh filename="assets/phalanx_1_1.stl" />
+        <mesh filename="../cad/assets/phalanx_1_1.stl" />
       </geometry>
       <material name="phalanx_1_1_material" />
     </visual>
     <collision>
       <origin xyz="-0.0106143 0 -0.023" rpy="0 -0 0" />
       <geometry>
-        <mesh filename="assets/phalanx_1_1.stl" />
+        <mesh filename="../cad/assets/phalanx_1_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -408,14 +408,14 @@
     <visual>
       <origin xyz="0 -0 -0.0035" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/link_1_1.stl" />
+        <mesh filename="../cad/assets/link_1_1.stl" />
       </geometry>
       <material name="link_1_1_material" />
     </visual>
     <collision>
       <origin xyz="0 -0 -0.0035" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/link_1_1.stl" />
+        <mesh filename="../cad/assets/link_1_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -436,14 +436,14 @@
     <visual>
       <origin xyz="0.0632211 -0.0005 0" rpy="3.14159265 -0 0" />
       <geometry>
-        <mesh filename="assets/link_2_1.stl" />
+        <mesh filename="../cad/assets/link_2_1.stl" />
       </geometry>
       <material name="link_2_1_material" />
     </visual>
     <collision>
       <origin xyz="0.0632211 -0.0005 0" rpy="3.14159265 -0 0" />
       <geometry>
-        <mesh filename="assets/link_2_1.stl" />
+        <mesh filename="../cad/assets/link_2_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -464,14 +464,14 @@
     <visual>
       <origin xyz="-0.0045 0.0619998 -0.008" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/phalanx_2_1.stl" />
+        <mesh filename="../cad/assets/phalanx_2_1.stl" />
       </geometry>
       <material name="phalanx_2_1_material" />
     </visual>
     <collision>
       <origin xyz="-0.0045 0.0619998 -0.008" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/phalanx_2_1.stl" />
+        <mesh filename="../cad/assets/phalanx_2_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -492,14 +492,14 @@
     <visual>
       <origin xyz="-0.0106143 0 -0.023" rpy="0 -0 0" />
       <geometry>
-        <mesh filename="assets/phalanx_1_1.stl" />
+        <mesh filename="../cad/assets/phalanx_1_1.stl" />
       </geometry>
       <material name="phalanx_1_1_material" />
     </visual>
     <collision>
       <origin xyz="-0.0106143 0 -0.023" rpy="0 -0 0" />
       <geometry>
-        <mesh filename="assets/phalanx_1_1.stl" />
+        <mesh filename="../cad/assets/phalanx_1_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -520,14 +520,14 @@
     <visual>
       <origin xyz="0 -0 -0.0035" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/link_1_1.stl" />
+        <mesh filename="../cad/assets/link_1_1.stl" />
       </geometry>
       <material name="link_1_1_material" />
     </visual>
     <collision>
       <origin xyz="0 -0 -0.0035" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/link_1_1.stl" />
+        <mesh filename="../cad/assets/link_1_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -548,14 +548,14 @@
     <visual>
       <origin xyz="0.0632211 -0.0005 0" rpy="3.14159265 -0 0" />
       <geometry>
-        <mesh filename="assets/link_2_1.stl" />
+        <mesh filename="../cad/assets/link_2_1.stl" />
       </geometry>
       <material name="link_2_1_material" />
     </visual>
     <collision>
       <origin xyz="0.0632211 -0.0005 0" rpy="3.14159265 -0 0" />
       <geometry>
-        <mesh filename="assets/link_2_1.stl" />
+        <mesh filename="../cad/assets/link_2_1.stl" />
       </geometry>
     </collision>
   </link>
@@ -576,14 +576,14 @@
     <visual>
       <origin xyz="-0.0045 0.0619998 -0.008" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/phalanx_2_1.stl" />
+        <mesh filename="../cad/assets/phalanx_2_1.stl" />
       </geometry>
       <material name="phalanx_2_1_material" />
     </visual>
     <collision>
       <origin xyz="-0.0045 0.0619998 -0.008" rpy="0 -1.57079633 -1.57079633" />
       <geometry>
-        <mesh filename="assets/phalanx_2_1.stl" />
+        <mesh filename="../cad/assets/phalanx_2_1.stl" />
       </geometry>
     </collision>
   </link>

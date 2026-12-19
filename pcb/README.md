@@ -1,8 +1,22 @@
-# Gripper Wrist Controller: rev A
+<div align="center">
 
-This is the wrist board for Claw, a 3-finger gripper. One MG995 servo closes all three fingers through a push plate. The finger tool attaches to the wrist with **4 neodymium magnets that also carry power and signals**, so tools swap in seconds. The board handles power protection and switching, servo current sensing (grip force and contact), servo position feedback, a WS2812 status ring, a buzzer and a button. A **Glyph S3 Lucid** (ESP32-S3) plugs into female-header sockets on the board and controls everything.
+# Claw: wrist controller PCB (rev A)
 
-![top](docs/render_top.png)
+**64 × 70 mm, 2-layer board that powers, switches and senses the gripper's servo, with a Glyph S3 Lucid (ESP32-S3) on top.**
+
+![KiCad](https://img.shields.io/badge/KiCad-10-314CB0)
+![ERC: 0](https://img.shields.io/badge/ERC-0%20errors-2EA043)
+![DRC: 0](https://img.shields.io/badge/DRC-0%20violations-2EA043)
+
+[**Gerbers (zip)**](gripper-wrist-pcb_gerbers.zip) &nbsp;|&nbsp; [**Schematic PDF**](docs/gripper-wrist-pcb_schematic.pdf) &nbsp;|&nbsp; [BOM](docs/gripper-wrist-pcb_bom.csv) &nbsp;|&nbsp; [Pick and place](docs/gripper-wrist-pcb_pos.csv) &nbsp;|&nbsp; [Back to the project](../README.md)
+
+</div>
+
+---
+
+This is the wrist board for Claw, a 3-finger gripper. One MG995 servo closes all three fingers through a worm and three gears. The finger tool attaches to the wrist with **4 neodymium magnets that also carry power and signals**, so tools swap in seconds. The board handles power protection and switching, servo current sensing (grip force and contact), servo position feedback, a WS2812 status ring, a buzzer and a button. A **Glyph S3 Lucid** (ESP32-S3) plugs into female-header sockets on the board and controls everything.
+
+<p align="center"><img src="docs/render_top.png" alt="Board, top side" width="48%"> <img src="docs/render_bottom.png" alt="Board, bottom side" width="48%"></p>
 
 | | |
 |---|---|
@@ -49,7 +63,7 @@ Every signal goes to the 12-pin row (GPIO1–10, all ADC1). None of them clash w
 
 | Glyph pin | Signal | Notes |
 |---|---|---|
-| USB/5V (pad 19) | +5V | Powers the Glyph from the adapter. This pin is wired straight to the Lucid's USB-C 5V, so **don't have the USB cable and the adapter connected at the same time** (the adapter would back-feed your laptop's USB port). Flash with the adapter unplugged, or over Wi-Fi (OTA) once the first firmware is on |
+| USB/5V (pad 19) | +5V | Powers the Glyph from the adapter. This pin is wired straight to the Lucid's USB-C 5V, so **don't have the USB cable and the adapter connected at the same time** (the adapter would back-feed your laptop's USB port). Flash with the adapter unplugged |
 | 3V3 (pads 2, 3) | +3V3 | Reference for the WS2812 level shifter |
 | GND (pads 4, 16) | GND | |
 | GPIO10 (pad 20) | ISNS | ACS712 × 0.68, ADC |
@@ -105,4 +119,4 @@ The back of the board has the same wiring table and GPIO map printed on the silk
 
 Paths in this table are relative to this `pcb/` folder. To rebuild after editing the schematic: in pcbnew run *Update PCB from Schematic* (F8) and save, then run `scripts/make.sh`.
 
-![iso](docs/render_iso.png)
+<p align="center"><img src="docs/render_iso.png" alt="Board, 3D view" width="70%"></p>

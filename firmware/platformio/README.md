@@ -1,4 +1,17 @@
-# Firmware: Glyph S3 Lucid on the wrist board
+<div align="center">
+
+# Claw: PlatformIO firmware
+
+**Arduino firmware for the Glyph S3 Lucid on the wrist board: servo control, over-current cut-off, a Wi-Fi control page and LCD and LED ring animations.**
+
+![PlatformIO](https://img.shields.io/badge/PlatformIO-Arduino-F5822A)
+![ESP32-S3](https://img.shields.io/badge/ESP32--S3-Glyph%20S3%20Lucid-E7352C)
+
+[**Control page**](#control-page) &nbsp;|&nbsp; [Servo range](#setting-the-servo-range) &nbsp;|&nbsp; [Commands](#using-it) &nbsp;|&nbsp; [Back to firmware](../README.md)
+
+</div>
+
+---
 
 PlatformIO (Arduino) firmware for the gripper wrist board. It does four things:
 - drives the MG995 servo between an open and a closed position;

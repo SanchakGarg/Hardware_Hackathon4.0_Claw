@@ -1,21 +1,61 @@
-# Gripper CAD
+<div align="center">
 
-CAD of the Claw three-finger worm-drive gripper, exported from the Onshape
-document "Gripper - Hackathon" (assembly "CAD").
+# Claw: CAD and simulation
+
+**The three-finger worm-drive gripper, as a STEP assembly, printable STLs and a MuJoCo simulation.**
+
+<img src="docs/gripper.png" alt="The gripper assembly from three angles" width="820">
+
+[**STEP file**](cad/gripper.step) &nbsp;|&nbsp; [**Onshape**](https://cad.onshape.com/documents/689395a4fb04c61b59f785c5/w/44ff1aece244cf56c4ff6745/e/019875996c18ca3de65d2a07) &nbsp;|&nbsp; [STL parts](cad/assets) &nbsp;|&nbsp; [Simulation](mujoco-sim) &nbsp;|&nbsp; [Back to the project](../README.md)
+
+</div>
+
+---
+
+## What's here
 
 ```
 cad-simulation/
 ├── cad/
 │   ├── gripper.step   the whole assembly as STEP (AP242), for any CAD program
-│   └── assets/        STL of every part (+ .part metadata)
+│   └── assets/        an STL of every part (+ .part metadata)
+├── docs/gripper.png   the picture above
 └── mujoco-sim/        MuJoCo simulation: pick-and-place on a gantry, payload test,
                        7 test objects (see mujoco-sim/README.md)
 ```
 
-The CAD lives in Onshape:
-https://cad.onshape.com/documents/689395a4fb04c61b59f785c5/w/44ff1aece244cf56c4ff6745/e/019875996c18ca3de65d2a07
+## The STEP file
 
-`gripper.step` keeps the assembly with every part in place. Mates don't carry
-over, since STEP has no way to store them.
+[`cad/gripper.step`](cad/gripper.step) is the whole Onshape assembly "CAD" from the document "Gripper - Hackathon", exported as STEP AP242. It opens in Fusion, SolidWorks, FreeCAD, Onshape and most other CAD programs, with every part in place and named as in Onshape.
 
-An older MuJoCo simulation and URDF are in the git history, up to commit deb1596.
+STEP has no way to store mates, so it's a static assembly. The movable model, with its mates, lives in [Onshape](https://cad.onshape.com/documents/689395a4fb04c61b59f785c5/w/44ff1aece244cf56c4ff6745/e/019875996c18ca3de65d2a07).
+
+## How it moves
+
+```
+MG995 servo ──► worm (single start) ──► three 30T gears (30:1) ──► 13T pinion on each finger's link_1
+```
+
+- The servo turns the worm, and the worm turns all three gears together, so all three fingers close at once. A worm can't be turned backwards by its gear, so the grip holds with the power off.
+- Each finger is a closed four-bar linkage with a sprung tip. The finger swings in as one piece until its base touches the object, then the tip curls around it.
+
+## Parts
+
+| Part (STL) | Qty | What it is |
+|---|---|---|
+| `gripper_mount` | 1 | Round top plate that bolts to the arm |
+| `palm_1` | 1 | Base the fingers pivot on |
+| `standoff_1` | 3 | Pillars between the mount and the palm |
+| `worm_1__mx28_retain_1_solid1` | 1 | Worm on the servo shaft |
+| `gear_30x4_1` | 3 | 30-tooth gears, one per finger |
+| `link_1_1`, `link_2_1` | 3 each | Finger linkage bars |
+| `phalanx_1_1`, `phalanx_2_1` | 3 each | Finger segments: base and tip |
+| `part_1`, `part_1__2` | 1 each | Unnamed parts in the Onshape model |
+
+The servo itself (MG995) is in the STEP for reference, and isn't printed.
+
+## Simulation
+
+[`mujoco-sim/`](mujoco-sim) simulates the gripper on an x/y/z gantry, picking up seven test objects (ball, box, egg, can, bottle, cube, capsule), and measures the heaviest load it can hold. Setup and commands are in its [README](mujoco-sim/README.md).
+
+An older simulation and a URDF are in the git history, up to commit `deb1596`.

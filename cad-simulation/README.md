@@ -9,6 +9,7 @@ cad-simulation/
 ├── grab.py              watch it grab a ball, a rock or a dumbbell
 ├── gripper_mujoco.zip   ready-to-run bundle (scripts, models, URDF, meshes)
 ├── cad/                 from Onshape
+│   ├── gripper.step     the whole assembly as STEP (AP242), for any CAD program
 │   ├── config.json      onshape-to-robot settings (document link)
 │   ├── gripper_raw.xml  onshape-to-robot's raw output
 │   └── assets/          STL of every part (+ .part metadata)

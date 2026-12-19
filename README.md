@@ -4,7 +4,7 @@
 
 **A three-finger robot gripper whose tools snap on with magnets, and which senses how hard it is squeezing.**
 
-Hardware Hackathon 4.0
+Hardware Hackathon 4.0 &nbsp;·&nbsp; Factory Floor Intelligence &nbsp;·&nbsp; Problem 01: Adaptive Robotic End-Effector Mechanisms for Industrial Automation
 
 ![PCB: KiCad](https://img.shields.io/badge/PCB-KiCad-314CB0)
 ![MCU: ESP32-S3](https://img.shields.io/badge/MCU-ESP32--S3-E7352C)
@@ -21,7 +21,20 @@ Hardware Hackathon 4.0
 
 ## The problem
 
-Most hobby and classroom robot arms carry one gripper, bolted on and wired in. Changing to a different tool means unscrewing it and rewiring its servo. A plain hobby servo also has no sense of touch: it pushes to the position it was told, so the gripper either drops an object or crushes it, and a jammed finger can burn out the servo.
+Factories use robot arms for material handling, machine tending, sorting, assembly and packaging, but each job usually needs its own end-effector. Parts on a line vary in shape, size, weight, rigidity and surface finish, so changing products often means stopping the line to swap and rewire a gripper. A plain gripper also can't tell how hard it is squeezing: it drops heavy parts, crushes fragile ones, and can't confirm it has really let go.
+
+Hardware Hackathon 4.0's **Problem 01** asks for a modular or adaptive end-effector that handles a diverse range of industrial objects without extensive mechanical reconfiguration, with reliable gripping, controlled gripping force and object-release verification.
+
+### How Claw answers it
+
+| The problem asks for | How Claw does it |
+|---|---|
+| Handling many different objects without mechanical reconfiguration | The fingers are four-bar linkages with sprung tips that wrap around whatever they meet. In simulation the same gripper picks up a ball, box, egg, can, bottle, cube and capsule with no changes |
+| A modular end-effector | The finger tool snaps on and off the wrist with 4 magnets that also carry its power and signals, so a different tool can go on in seconds |
+| Reliable gripping | Three fingers driven together by a worm, which can't be turned backwards: the grip holds even through a power cut or a reset |
+| Controlled gripping force | An ACS712 measures the servo current, which rises with grip force. The force limit (trip current) is set from a phone, and servo power is cut within 0.3 s when it's exceeded |
+| Object-release verification | The servo's position feedback comes back through the magnets to the controller, so the actual finger position can be checked against the command after a release |
+| Variation in weight, rigidity and surface | Lower the force limit for fragile parts and raise it for heavy ones. The simulation's payload test covers both low- and high-friction surfaces |
 
 ## What Claw does
 
@@ -34,9 +47,10 @@ Most hobby and classroom robot arms carry one gripper, bolted on and wired in. C
 
 ## Who it's for
 
-- Students and makers building robot arms who want a gripper with interchangeable tools.
-- Makerspaces and robotics classes, where one arm is shared across projects and tools change often.
-- Demos and hackathons, where a gripper has to be driven from a phone without installing anything.
+- **Factory automation teams** running robot arms for machine tending, sorting, packaging and assembly, who need one gripper that copes with changing products.
+- **Small manufacturers** who can't afford an industrial tool changer or a gripper for every part, and want a low-cost end-effector they can repair themselves.
+- **Line operators** changing between products often, who need to swap or reset a tool in seconds without an engineer.
+- **Training labs and makerspaces** teaching robotic handling on low-cost arms.
 
 ## Why it's good
 

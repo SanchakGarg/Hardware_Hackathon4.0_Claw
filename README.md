@@ -25,16 +25,11 @@ Factories use robot arms for material handling, machine tending, sorting, assemb
 
 Hardware Hackathon 4.0's **Problem 01** asks for a modular or adaptive end-effector that handles a diverse range of industrial objects without extensive mechanical reconfiguration, with reliable gripping, controlled gripping force and object-release verification.
 
-### How Claw answers it
+### How Claw solves it
 
-| The problem asks for | How Claw does it |
-|---|---|
-| Handling many different objects without mechanical reconfiguration | The fingers are four-bar linkages with sprung tips that wrap around whatever they meet. In simulation the same gripper picks up a ball, box, egg, can, bottle, cube and capsule with no changes |
-| A modular end-effector | The finger tool snaps on and off the wrist with 4 magnets that also carry its power and signals, so a different tool can go on in seconds |
-| Reliable gripping | Three fingers driven together by a worm, which can't be turned backwards: the grip holds even through a power cut or a reset |
-| Controlled gripping force | An ACS712 measures the servo current, which rises with grip force. The force limit (trip current) is set from a phone, and servo power is cut within 0.3 s when it's exceeded |
-| Object-release verification | The servo's position feedback comes back through the magnets to the controller, so the actual finger position can be checked against the command after a release |
-| Variation in weight, rigidity and surface | Lower the force limit for fragile parts and raise it for heavy ones. The simulation's payload test covers both low- and high-friction surfaces |
+Claw handles different objects without any mechanical changes. Its three fingers are four-bar linkages with sprung tips, so they wrap around whatever they meet: in simulation the same gripper picks up a ball, a box, an egg, a can, a bottle, a cube and a capsule. It is also modular. The finger tool snaps onto the wrist with four magnets that carry its power and signals as well, so a different tool goes on in seconds without screws or rewiring.
+
+The grip is reliable because a worm drives all three fingers together, and a worm can't be turned backwards by its load, so the gripper keeps hold of a part through a power cut or a reset. Grip force is controlled by watching the servo's current, which rises as the fingers squeeze. An operator sets the force limit from a phone, low for fragile parts and higher for heavy ones, and the board cuts servo power within 0.3 s if the limit is passed. For release verification, the servo's position feedback runs back through the magnets to the controller, so the actual finger position can be checked against the command after the gripper lets go.
 
 ## What Claw does
 

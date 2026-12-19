@@ -10,7 +10,8 @@ typedef enum
     GRIPPER_MOVING,  /* closing */
     GRIPPER_GRABBED, /* powered and fully closed */
     GRIPPER_OPENING, /* opening */
-    GRIPPER_FAULT    /* unpowered after an over-current trip */
+    GRIPPER_FAULT,   /* unpowered: over-current while opening or open */
+    GRIPPER_HOLDING  /* grabbed: fingers stalled on the object, servo unpowered, the worm holds */
 } gripper_state_t;
 typedef struct
 {
@@ -23,7 +24,8 @@ typedef struct
  * @param[in,out] control Non-null caller-owned state, initially zero initialized (open, off).
  * @param[in] now_ms Wrapping 32-bit milliseconds.
  * @param[in] command 't' toggles power, 'g' closes, 'r' opens (powering on if needed),
- * 'f' trips to FAULT; anything else only advances motion.
+ * 'f' reports over-current: a stall while closing or closed is the grab (HOLDING),
+ * anywhere else it is a FAULT. Anything else only advances motion.
  * @param[in] travel_ms Time for a full open-to-closed move.
  */
 void gripper_control_step(gripper_control_t *control, uint32_t now_ms, char command, uint32_t travel_ms);

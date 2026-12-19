@@ -31,7 +31,7 @@ static const char page[] =
 "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'><title>Gripper</title>"
 "<style>body{background:#141820;color:#eee;font:17px sans-serif;max-width:600px;margin:24px auto;padding:16px}input,button{font:inherit;padding:10px;margin:6px}label{display:block}input{width:110px}pre{white-space:pre-wrap}.warn{color:#ffcf60}</style>"
 "<h1>Gripper Wrist</h1><p class='warn'>This Wi-Fi network has no password: anyone who joins it can move the gripper.</p>"
-"<pre id='status'>Connecting...</pre><div id='controls'></div><h2>Setup</h2><p>Turn servo power off to save. Open and closed are servo pulse widths; swap them if the gripper moves the wrong way. Servo power is cut if the current stays above the trip level for 0.3 s; 0 turns the trip off.</p>"
+"<pre id='status'>Connecting...</pre><div id='controls'></div><h2>Setup</h2><p>Turn servo power off to save. Open and closed are servo pulse widths; swap them if the gripper moves the wrong way. If the current stays above the trip level for 0.3 s, servo power is cut: while closing that means the fingers have gripped the object, and the worm holds it; while opening it is a fault. 0 turns the trip off.</p>"
 "<label>Open pulse (us)<input id='open_us' type='number' min='500' max='2500'></label>"
 "<label>Closed pulse (us)<input id='closed_us' type='number' min='500' max='2500'></label>"
 "<label>Travel (ms)<input id='travel_ms' type='number' min='500' max='10000'></label>"
@@ -100,6 +100,7 @@ static esp_err_t status_get(httpd_req_t *req)
         case GRIPPER_MOVING: name = "CLOSING"; break;
         case GRIPPER_GRABBED: name = "GRABBED"; break;
         case GRIPPER_OPENING: name = "OPENING"; break;
+        case GRIPPER_HOLDING: name = "GRABBED"; break;
         default: break;
     }
     wifi_sta_list_t clients;
@@ -169,7 +170,7 @@ static esp_err_t settings_post(httpd_req_t *req)
     }
     if (!gripper_settings_valid(&candidate)) { return reject(req, "400 Bad Request", "Settings out of range"); }
     if (xSemaphoreTake(mutex, pdMS_TO_TICKS(50)) != pdTRUE) { return reject(req, "503 Service Unavailable", "Busy"); }
-    if ((published_state != GRIPPER_OFF) && (published_state != GRIPPER_FAULT))
+    if ((published_state != GRIPPER_OFF) && (published_state != GRIPPER_FAULT) && (published_state != GRIPPER_HOLDING))
     {
         xSemaphoreGive(mutex);
         return reject(req, "409 Conflict", "Disable power before saving");

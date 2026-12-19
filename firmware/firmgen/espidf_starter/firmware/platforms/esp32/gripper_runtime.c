@@ -54,6 +54,7 @@ static const char *state_name(gripper_state_t state)
         case GRIPPER_GRABBED: return "GRABBED";
         case GRIPPER_OPENING: return "OPENING";
         case GRIPPER_FAULT: return "FAULT";
+        case GRIPPER_HOLDING: return "GRABBED";
         default: return "INVALID";
     }
 }
@@ -218,7 +219,8 @@ static bool runtime_ring(led_strip_handle_t ring, const gripper_control_t *contr
         {
             case GRIPPER_OFF: red = level; break;
             case GRIPPER_IDLE: green = level; break;
-            case GRIPPER_GRABBED: red = level; green = level * 2U / 3U; break;
+            case GRIPPER_GRABBED:
+            case GRIPPER_HOLDING: red = level; green = level * 2U / 3U; break;
             case GRIPPER_FAULT: red = ((now_ms / 250U) % 2U == 0U) ? level : 0U; break;
             case GRIPPER_MOVING:
             case GRIPPER_OPENING:
@@ -300,6 +302,7 @@ void gripper_runtime_run(void)
     uint32_t over_since_ms = 0;
     bool over = false;
     bool beeping = false;
+    bool stuck_opening = false;
     uint32_t servo_duty = 0;
     float current_a = 0.0f;
     gripper_state_t displayed = GRIPPER_GRABBED;
@@ -330,12 +333,22 @@ void gripper_runtime_run(void)
         else if (!over) { over = true; over_since_ms = now_ms; }
         else if ((uint32_t)(now_ms - over_since_ms) >= APP_TRIP_HOLD_MS)
         {
-            ESP_LOGE(TAG, "Over-current %.2f A: servo power cut", (double)current_a);
             command = 'f';
             over = false;
         }
         gripper_state_t previous = control.state;
         gripper_control_step(&control, now_ms, command, runtime_settings.travel_ms);
+        if (control.state == GRIPPER_HOLDING && previous != GRIPPER_HOLDING)
+        {
+            ESP_LOGI(TAG, "Grabbed: fingers stalled at %.2f A, %d%% closed; servo off, the worm holds the grip",
+                     (double)current_a, (int)lroundf(control.position * 100.0f));
+        }
+        if (control.state == GRIPPER_FAULT && previous != GRIPPER_FAULT)
+        {
+            stuck_opening = (previous == GRIPPER_OPENING);
+            ESP_LOGE(TAG, "%s: %.2f A, servo power cut", stuck_opening ? "Stuck while opening" : "Over-current",
+                     (double)current_a);
+        }
         powered = gripper_control_powered(&control);
         /* Power before pulses when turning on; pulses stop before power when turning off. */
         uint32_t duty = powered ? servo_us(control.position) * SERVO_DUTY_FULL / SERVO_PERIOD_US : 0U;
@@ -348,7 +361,7 @@ void gripper_runtime_run(void)
         }
         if (!powered && !runtime_check(gpio_set_level(APP_POWER_GPIO, 0))) { break; }
         if ((control.state != previous) &&
-            ((control.state == GRIPPER_GRABBED) || (control.state == GRIPPER_FAULT) ||
+            ((control.state == GRIPPER_GRABBED) || (control.state == GRIPPER_HOLDING) || (control.state == GRIPPER_FAULT) ||
              ((control.state == GRIPPER_IDLE) && (previous == GRIPPER_OPENING))))
         {
             beep_started_ms = now_ms;
@@ -374,7 +387,8 @@ void gripper_runtime_run(void)
                 case GRIPPER_MOVING: text = "CLOSING"; break;
                 case GRIPPER_GRABBED: text = "GRABBED\nHolding"; break;
                 case GRIPPER_OPENING: text = "OPENING"; break;
-                case GRIPPER_FAULT: text = "FAULT\nOver-current"; break;
+                case GRIPPER_HOLDING: text = "GRABBED\nWorm holding"; break;
+                case GRIPPER_FAULT: text = stuck_opening ? "FAULT\nStuck opening" : "FAULT\nOver-current"; break;
                 default: text = "FAULT"; break;
             }
             ESP_LOGI(TAG, "%s", state_name(control.state));

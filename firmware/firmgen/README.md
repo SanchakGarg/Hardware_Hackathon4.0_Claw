@@ -13,7 +13,7 @@
 ## What it does
 
 - **Servo control.** Grips and releases the MG995, moving smoothly between the open and closed pulse widths over the set travel time. Release works even after a fault, so a jammed grip can always be opened.
-- **Over-current cut-off.** Reads the servo current from the ACS712 and cuts servo power if it stays above the trip level for 0.3 s.
+- **Grab detection and over-current cut-off.** Reads the servo current and cuts servo power if it stays above the trip level for 0.3 s. While closing, that means the fingers have stalled on the object, so it shows GRABBED and the worm holds the grip. While opening, it means the fingers are stuck, so it shows FAULT.
 - **Open Wi-Fi control page.** The network is **Gripper-Wrist** and the page is at **http://192.168.4.1**. It shows the state, position, current and connected devices, has Enable, Disable, Grip and Ungrip buttons, and saves the servo settings.
 - **Settings in flash.** Open and closed pulse widths, travel time, trip current, LED brightness and buzzer on/off survive a restart.
 - **Status.** Text on the Glyph's LCD, colours on the 16-LED ring, and beeps when the gripper grabs, releases or faults.
@@ -24,8 +24,8 @@
 | OFF | OFF | Red |
 | READY | READY | Green |
 | CLOSING / OPENING | CLOSING / OPENING | Fill shows position; a light runs round |
-| GRABBED | GRABBED | Amber |
-| FAULT | FAULT, Over-current | Flashing red |
+| GRABBED | GRABBED, or "Worm holding" after a stall | Amber |
+| FAULT | FAULT, Stuck opening or Over-current | Flashing red |
 
 ## Build and flash
 

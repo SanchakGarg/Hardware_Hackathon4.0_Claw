@@ -203,8 +203,8 @@ function subline(s){
     case 'READY':return pc>0?`Stopped at ${pc}% closed`:'Open and ready to grip';
     case 'GRIPPING':return `Closing to ${s.max} µs`;
     case 'OPENING':return `Opening to ${s.min} µs`;
-    case 'GRABBED':return 'Holding at the closed position';
-    case 'FAULT':return s.fault==='over-current'?'Power was cut: the current stayed above the trip level. Release or power on to carry on.':`Power was cut: ${s.fault}`;
+    case 'GRABBED':return s.power?'Holding at the closed position':`Gripped at ${pc}% closed: the fingers stalled on the object, servo power is off and the worm holds it`;
+    case 'FAULT':return s.fault==='stuck while opening'?'Stuck while opening: the current stayed above the trip level, so power was cut. Check what is blocking the fingers, then release again.':s.fault==='over-current'?'Power was cut: the current stayed above the trip level. Release or power on to carry on.':`Power was cut: ${s.fault}`;
   }
   return '';
 }

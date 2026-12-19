@@ -18,7 +18,7 @@ Both drive the same board and put up the same open Wi-Fi network, **Gripper-Wris
 |---|---|---|
 | Framework | Arduino on PlatformIO | ESP-IDF, made with FirmGen |
 | Servo grip and release | ✅ | ✅ |
-| Over-current cut-off | ✅ | ✅ |
+| Grab detection by stall, over-current cut-off | ✅ | ✅ |
 | Button: power on and off | ✅ | ✅ |
 | Button: hold to grip or release | ✅ | — |
 | Serial commands | ✅ | ✅ |

@@ -60,7 +60,7 @@ The first time, set the range before you grip anything:
 1. **Power on.** The servo goes to the open position (1000 µs at first).
 2. **Set the open position.** If the gripper isn't fully open, move **Open position** until it is. While the gripper rests open, it follows the slider each time you let go.
 3. **Set the closed position.** **Grip**, then move **Closed position** until the fingers just close. Watch the current graph: if it climbs and stays up at the end of the travel, the servo is pushing against something, so back the slider off.
-4. **Set the trip current.** Grip and release a few times, then set **Trip current** a few tenths of an amp above the highest current you see.
+4. **Set the trip current.** Grip and release a few times with nothing in the fingers, then set **Trip current** a few tenths of an amp above the highest current you see. When the fingers close on an object and stall, the current rises past it: servo power is cut, the worm holds the grip, and the gripper shows GRABBED. If it stalls while opening, it shows FAULT instead.
 
 If the gripper closes on Release and opens on Grip, swap the two values.
 
@@ -90,9 +90,9 @@ The worm drive holds its position without power, so turning the servo off doesn'
 | OFF | Dim red, "press button" | Dim red ember drifting round | |
 | READY | Green, fingers sway, "hold to grip" | Green comet circling | |
 | GRIPPING | Fingers close over a ball, % closed, cyan to violet | Three comets clockwise, ring fills as it closes | |
-| GRABBED | Gold, sparks, the holding current | White flash, then gold shimmer with sparkles | Two quick beeps |
+| GRABBED | Gold, sparks, the holding current ("worm holding" once a stall has cut servo power) | White flash, then gold shimmer with sparkles | Two quick beeps |
 | OPENING | Fingers open, the ball drops away | Comets anticlockwise, ring empties | One beep when open |
-| FAULT | Warning sign, hazard stripes, flashing title | Fast red siren | Three long beeps |
+| FAULT (stuck while opening, or over-current while open) | Warning sign, hazard stripes, flashing title | Fast red siren | Three long beeps |
 
 The chips at the bottom show servo power (PWR), Wi-Fi (solid while a phone or laptop is connected) and DEMO while the demo runs.
 

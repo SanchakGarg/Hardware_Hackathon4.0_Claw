@@ -375,10 +375,22 @@ void updateCurrentTrip(uint32_t now) {
     overCurrentSinceMs = now ? now : 1;
   } else if (now - overCurrentSinceMs >= CURRENT_TRIP_MS) {
     float a = latestA;
+    bool closing = ui.mode == Mode::Gripping || ui.mode == Mode::Grabbed;
+    bool opening = ui.mode == Mode::Opening;
     setServoPower(false);
-    ui.faultReason = "over-current";
-    enterMode(Mode::Fault);
-    Serial.printf("FAULT: %.2f A for %lu ms, servo power cut\n", a, (unsigned long)CURRENT_TRIP_MS);
+    if (closing) {
+      // The fingers have closed on the object and can't go further: that stall
+      // is the grab. Power off; the worm holds the grip.
+      ui.faultReason = "";
+      enterMode(Mode::Grabbed);
+      Serial.printf("GRABBED: fingers stalled at %.2f A, %d%% closed; servo off, the worm holds the grip\n", a,
+                    (int)lroundf(pos * 100));
+    } else {
+      ui.faultReason = opening ? "stuck while opening" : "over-current";
+      enterMode(Mode::Fault);
+      Serial.printf("FAULT: %s, %.2f A for %lu ms, servo power cut\n", ui.faultReason, a,
+                    (unsigned long)CURRENT_TRIP_MS);
+    }
   }
 }
 

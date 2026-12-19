@@ -391,7 +391,8 @@ void uiRender(GFXcanvas16& canvas, const UiModel& m, uint32_t nowMs, const RGBf 
       gripper(1.0f + squeeze, acc, 1.0f, 1.0f);
       sparkle(t);
       title("GRABBED", t, mix(palette::WHITE, acc, 0.3f), bg);
-      snprintf(line, sizeof line, "holding %.2fA", fabsf(m.currentA));
+      if (m.servoPowered) snprintf(line, sizeof line, "holding %.2fA", fabsf(m.currentA));
+      else snprintf(line, sizeof line, "worm holding");
       subtitle(line, GREY);
       progressBar(1.0f, palette::GRIP_B, acc, t);
       break;

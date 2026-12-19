@@ -10,7 +10,8 @@ static gripper_state_t resting(const gripper_control_t *control)
 
 bool gripper_control_powered(const gripper_control_t *control)
 {
-    return (control != NULL) && (control->state != GRIPPER_OFF) && (control->state != GRIPPER_FAULT);
+    return (control != NULL) && (control->state != GRIPPER_OFF) && (control->state != GRIPPER_FAULT) &&
+           (control->state != GRIPPER_HOLDING);
 }
 
 void gripper_control_step(gripper_control_t *control, uint32_t now_ms, char command, uint32_t travel_ms)
@@ -38,7 +39,9 @@ void gripper_control_step(gripper_control_t *control, uint32_t now_ms, char comm
     }
     else if ((command == 'f') && powered)
     {
-        control->state = GRIPPER_FAULT;
+        /* Stalling while closing means the fingers are tight on the object: that is the grab. */
+        bool gripping = (control->state == GRIPPER_MOVING) || (control->state == GRIPPER_GRABBED);
+        control->state = gripping ? GRIPPER_HOLDING : GRIPPER_FAULT;
         control->target = control->position;
     }
     else { /* Unrecognized or inapplicable commands leave the state unchanged. */ }

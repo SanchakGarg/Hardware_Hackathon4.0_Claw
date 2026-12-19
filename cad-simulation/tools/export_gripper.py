@@ -27,7 +27,7 @@ from onshape_to_robot import export
 from onshape_to_robot.onshape_api.client import Client
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)  # simulation-and-cad/
+ROOT = os.path.dirname(HERE)  # cad-simulation/
 CAD = os.path.join(ROOT, "cad")  # onshape-to-robot's folder: config.json, outputs
 
 # 'Fastened 1' (servo horn <-> worm-1). Exported as the worm's revolute joint,

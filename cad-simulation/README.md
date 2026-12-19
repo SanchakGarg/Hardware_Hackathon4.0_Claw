@@ -4,7 +4,7 @@ Three-finger worm-drive gripper, exported from the Onshape document
 "Gripper - Hackathon" (assembly "CAD") with onshape-to-robot.
 
 ```
-simulation-and-cad/
+cad-simulation/
 ├── view_gripper.py      open the gripper, drive its one motor
 ├── grab.py              watch it grab a ball, a rock or a dumbbell
 ├── gripper_mujoco.zip   ready-to-run bundle (scripts, models, URDF, meshes)

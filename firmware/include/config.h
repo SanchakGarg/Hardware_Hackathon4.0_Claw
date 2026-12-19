@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-// ---- Board signals (see the board README's pin table) ---------------------
+// ---- Board signals (see the pin table in pcb/README.md) ---------------------
 constexpr int PIN_SERVO_PWM = 1;   // R6 470R -> J4.3, 50 Hz servo pulses
 constexpr int PIN_LED_DATA = 2;    // WS2812 ring DIN (JP1 bypass + R11 470R)
 constexpr int PIN_POT_FB = 4;      // servo pot wiper / 2 (ADC), read for status

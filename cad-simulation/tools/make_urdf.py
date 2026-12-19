@@ -22,7 +22,7 @@ import mujoco
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)  # simulation-and-cad/
+ROOT = os.path.dirname(HERE)  # cad-simulation/
 CAD = os.path.join(ROOT, "cad")  # Onshape export: config, raw model, meshes
 MODELS = os.path.join(ROOT, "models")  # built MuJoCo models and URDF
 MESH_DIR = os.path.relpath(os.path.join(CAD, "assets"), MODELS)  # from models/

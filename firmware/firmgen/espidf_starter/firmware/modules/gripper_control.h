@@ -1,14 +1,32 @@
-/* Portable simulated grip state; caller owns time and physical outputs. */
+/* Portable grip state and servo position; caller owns time and physical outputs. */
 #ifndef GRIPPER_CONTROL_H
 #define GRIPPER_CONTROL_H
+#include <stdbool.h>
 #include <stdint.h>
-typedef enum { GRIPPER_OFF, GRIPPER_IDLE, GRIPPER_MOVING, GRIPPER_GRABBED } gripper_state_t;
-typedef struct { gripper_state_t state; uint32_t started_ms; } gripper_control_t;
-/** @brief Advances simulation. Toggle has priority over grip/release.
- * @param[in,out] control Non-null caller-owned state, initially zero initialized.
- * @param[in] now_ms Wrapping 32-bit milliseconds, polled within 2^31 ms.
- * @param[in] command 't' toggles power, 'g' simulates grip, 'r' releases; otherwise tick only.
- * @note No actuator motion or contact measurement is performed. Repeated grip does not restart time.
+typedef enum
+{
+    GRIPPER_OFF,     /* servo unpowered */
+    GRIPPER_IDLE,    /* powered, holding a position short of closed */
+    GRIPPER_MOVING,  /* closing */
+    GRIPPER_GRABBED, /* powered and fully closed */
+    GRIPPER_OPENING, /* opening */
+    GRIPPER_FAULT    /* unpowered after an over-current trip */
+} gripper_state_t;
+typedef struct
+{
+    gripper_state_t state;
+    float position;   /* 0 = open, 1 = closed */
+    float target;
+    uint32_t last_ms;
+} gripper_control_t;
+/** @brief Advances the state and slews position toward the target.
+ * @param[in,out] control Non-null caller-owned state, initially zero initialized (open, off).
+ * @param[in] now_ms Wrapping 32-bit milliseconds.
+ * @param[in] command 't' toggles power, 'g' closes, 'r' opens (powering on if needed),
+ * 'f' trips to FAULT; anything else only advances motion.
+ * @param[in] travel_ms Time for a full open-to-closed move.
  */
-void gripper_control_step(gripper_control_t *control, uint32_t now_ms, char command);
+void gripper_control_step(gripper_control_t *control, uint32_t now_ms, char command, uint32_t travel_ms);
+/** @brief True while the servo should be powered and receiving pulses. */
+bool gripper_control_powered(const gripper_control_t *control);
 #endif

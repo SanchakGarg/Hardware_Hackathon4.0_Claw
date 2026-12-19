@@ -1,28 +1,59 @@
-/* Simulated contact transition independent of SDK and hardware. */
+/* Grip state machine and position slew, independent of SDK and hardware. */
 #include "gripper_control.h"
-#include "app_config.h"
 #include <stddef.h>
-void gripper_control_step(gripper_control_t *control, uint32_t now_ms, char command)
+
+/* Where a powered gripper settles when it is not moving. */
+static gripper_state_t resting(const gripper_control_t *control)
+{
+    return (control->position >= 1.0f) ? GRIPPER_GRABBED : GRIPPER_IDLE;
+}
+
+bool gripper_control_powered(const gripper_control_t *control)
+{
+    return (control != NULL) && (control->state != GRIPPER_OFF) && (control->state != GRIPPER_FAULT);
+}
+
+void gripper_control_step(gripper_control_t *control, uint32_t now_ms, char command, uint32_t travel_ms)
 {
     if (control == NULL) { return; }
+    uint32_t elapsed_ms = (uint32_t)(now_ms - control->last_ms);
+    control->last_ms = now_ms;
+    bool powered = gripper_control_powered(control);
     if (command == 't')
     {
-        control->state = (control->state == GRIPPER_OFF) ? GRIPPER_IDLE : GRIPPER_OFF;
-        control->started_ms = now_ms;
+        /* Power on holds the current position; power off leaves the worm holding the grip. */
+        control->state = powered ? GRIPPER_OFF : resting(control);
+        control->target = control->position;
     }
-    else if ((command == 'g') && (control->state == GRIPPER_IDLE))
+    else if ((command == 'g') && powered && (control->position < 1.0f))
     {
+        control->target = 1.0f;
         control->state = GRIPPER_MOVING;
-        control->started_ms = now_ms;
     }
-    else if ((command == 'r') && (control->state != GRIPPER_OFF))
+    else if ((command == 'r') && (control->position > 0.0f))
     {
-        control->state = GRIPPER_IDLE;
+        /* Release works from OFF and FAULT too, so a jammed grip can always be opened. */
+        control->target = 0.0f;
+        control->state = GRIPPER_OPENING;
     }
-    else if ((control->state == GRIPPER_MOVING) &&
-             ((uint32_t)(now_ms - control->started_ms) >= APP_GRIP_SIM_MS))
+    else if ((command == 'f') && powered)
     {
-        control->state = GRIPPER_GRABBED;
+        control->state = GRIPPER_FAULT;
+        control->target = control->position;
     }
     else { /* Unrecognized or inapplicable commands leave the state unchanged. */ }
+
+    if ((control->state == GRIPPER_MOVING) || (control->state == GRIPPER_OPENING))
+    {
+        float step = (travel_ms == 0U) ? 1.0f : (float)elapsed_ms / (float)travel_ms;
+        if (control->position < control->target)
+        {
+            control->position = (control->position + step > control->target) ? control->target : control->position + step;
+        }
+        else
+        {
+            control->position = (control->position - step < control->target) ? control->target : control->position - step;
+        }
+        if (control->position == control->target) { control->state = resting(control); }
+    }
 }

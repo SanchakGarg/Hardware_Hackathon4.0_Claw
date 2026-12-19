@@ -22,7 +22,12 @@
 #define APP_BUZZER_GPIO (6)
 #define APP_RING_COUNT (16U)
 #define APP_RING_BRIGHTNESS (25U)
-#define APP_GRIP_SIM_MS (5000U)
+/* Servo current: ACS712-05B (185 mV/A) through the 4.7k/10k divider (x0.68).
+ * The 20 A part is 100 mV/A and the 30 A part 66 mV/A. */
+#define APP_ISENSE_GPIO (10)
+#define APP_ISENSE_MV_PER_A (185.0f * 0.68f)
+/* Over-current must last this long before servo power is cut. */
+#define APP_TRIP_HOLD_MS (300U)
 #define APP_BUTTON_DEBOUNCE_MS (30U)
 #define APP_CONTROL_PERIOD_MS (10U)
 #define APP_RING_STEP_MS (100U)

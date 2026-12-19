@@ -1,4 +1,4 @@
-/* Offline setup server. HTTP never drives actuators; saved settings remain motion-locked. */
+/* Offline control server. Commands are queued for the runtime, which alone drives the servo. */
 #include "gripper_web.h"
 #include "app_config.h"
 #include "esp_http_server.h"
@@ -20,30 +20,32 @@ static SemaphoreHandle_t mutex;
 static QueueHandle_t commands;
 static gripper_settings_t saved;
 static gripper_state_t published_state;
+static float published_position;
+static float published_current_a;
 static bool disable_pending;
 static uint32_t token;
 static httpd_handle_t server;
 static const char *TAG = "web_setup";
 
 static const char page[] =
-"<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'><title>Gripper setup</title>"
+"<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'><title>Gripper</title>"
 "<style>body{background:#141820;color:#eee;font:17px sans-serif;max-width:600px;margin:24px auto;padding:16px}input,button{font:inherit;padding:10px;margin:6px}label{display:block}input{width:110px}pre{white-space:pre-wrap}.warn{color:#ffcf60}</style>"
-"<h1>Gripper Wrist</h1><p class='warn'>Motion LOCKED. Grip/ungrip are simulation only. Open Wi-Fi is not authenticated. Saving settings never moves the servo.</p>"
-"<pre id='status'>Connecting...</pre><div id='controls'></div><h2>Candidate setup</h2><p>Servo endpoints and current trip are saved for later commissioning, NOT applied to motion or protection yet. Zero disables the future trip.</p>"
-"<label>Open pulse (us)<input id='open_us' type='number' min='500' max='2499'></label>"
-"<label>Closed pulse (us)<input id='closed_us' type='number' min='501' max='2500'></label>"
+"<h1>Gripper Wrist</h1><p class='warn'>This Wi-Fi network has no password: anyone who joins it can move the gripper.</p>"
+"<pre id='status'>Connecting...</pre><div id='controls'></div><h2>Setup</h2><p>Turn servo power off to save. Open and closed are servo pulse widths; swap them if the gripper moves the wrong way. Servo power is cut if the current stays above the trip level for 0.3 s; 0 turns the trip off.</p>"
+"<label>Open pulse (us)<input id='open_us' type='number' min='500' max='2500'></label>"
+"<label>Closed pulse (us)<input id='closed_us' type='number' min='500' max='2500'></label>"
 "<label>Travel (ms)<input id='travel_ms' type='number' min='500' max='10000'></label>"
 "<label>Trip (mA)<input id='trip_ma' type='number' min='0' max='5000'></label>"
 "<label>LED brightness (0-25)<input id='brightness' type='number' min='0' max='25'></label>"
 "<label>Buzzer enabled<input id='buzzer_enabled' type='checkbox'></label>"
 "<button id='save'>Save settings</button><button id='defaults'>Restore defaults</button><p id='result'></p>"
-"<p>Current and pot sensing: not integrated. Current calibration, current graph, safe motion commissioning and actual servo movement are unavailable in this image.</p>"
+""
 "<script>let token='',busy=false;const keys=['open_us','closed_us','travel_ms','trip_ma','brightness','buzzer_enabled'];"
 "async function request(path,body){let r=await fetch(path,{method:'POST',headers:{'Content-Type':'text/plain','X-Gripper-Token':token},body});let t=await r.text();if(!r.ok)throw Error(t);return t}"
-"async function refresh(load){try{let r=await fetch('/status',{cache:'no-store'});if(!r.ok)throw Error('Status failed');let s=await r.json();token=s.token;document.getElementById('status').textContent='State: '+s.state+'\u005cnMotion: LOCKED / SIMULATION\u005cnClients: '+s.clients;if(load)keys.forEach(k=>{let e=document.getElementById(k);if(k==='buzzer_enabled')e.checked=!!s[k];else e.value=s[k]})}catch(e){document.getElementById('status').textContent=e.message}}"
+"async function refresh(load){try{let r=await fetch('/status',{cache:'no-store'});if(!r.ok)throw Error('Status failed');let s=await r.json();token=s.token;document.getElementById('status').textContent='State: '+s.state+'\\nPosition: '+s.position+'% closed\\nCurrent: '+s.current_a.toFixed(2)+' A\\nClients: '+s.clients;if(load)keys.forEach(k=>{let e=document.getElementById(k);if(k==='buzzer_enabled')e.checked=!!s[k];else e.value=s[k]})}catch(e){document.getElementById('status').textContent=e.message}}"
 "for(let c of ['enable','disable','grip','ungrip']){let b=document.createElement('button');b.textContent=c==='disable'?'DISABLE POWER':c;b.onclick=async()=>{try{document.getElementById('result').textContent=await request('/command',c)}catch(e){document.getElementById('result').textContent=e.message}};document.getElementById('controls').append(b)}"
-"document.getElementById('save').onclick=async()=>{if(busy)return;let v=keys.map(k=>k==='buzzer_enabled'?(document.getElementById(k).checked?1:0):Number(document.getElementById(k).value));if(v.some(x=>!Number.isInteger(x))){alert('Whole numbers required');return}if(v[3]===0&&!confirm('Trip will be disabled after future commissioning. Save?'))return;busy=true;try{document.getElementById('result').textContent=await request('/settings',v.join(','))}catch(e){document.getElementById('result').textContent=e.message}finally{busy=false}};"
-"document.getElementById('defaults').onclick=async()=>{if(!confirm('Restore and save defaults? Motion stays locked.'))return;try{document.getElementById('result').textContent=await request('/settings','defaults');await refresh(true)}catch(e){document.getElementById('result').textContent=e.message}};refresh(true);setInterval(()=>refresh(false),1000);</script>";
+"document.getElementById('save').onclick=async()=>{if(busy)return;let v=keys.map(k=>k==='buzzer_enabled'?(document.getElementById(k).checked?1:0):Number(document.getElementById(k).value));if(v.some(x=>!Number.isInteger(x))){alert('Whole numbers required');return}if(v[3]===0&&!confirm('This turns the over-current trip off. Save?'))return;busy=true;try{document.getElementById('result').textContent=await request('/settings',v.join(','))}catch(e){document.getElementById('result').textContent=e.message}finally{busy=false}};"
+"document.getElementById('defaults').onclick=async()=>{if(!confirm('Restore and save defaults?'))return;try{document.getElementById('result').textContent=await request('/settings','defaults');await refresh(true)}catch(e){document.getElementById('result').textContent=e.message}};refresh(true);setInterval(()=>refresh(false),1000);</script>";
 
 /* Send a bounded error response and preserve transport errors. */
 static esp_err_t reject(httpd_req_t *req, const char *status, const char *message)
@@ -81,28 +83,31 @@ static esp_err_t index_get(httpd_req_t *req)
     return httpd_resp_send(req, page, sizeof(page) - 1U);
 }
 
-/* Snapshot setup under a bounded lock; never fabricate unavailable sensor values. */
+/* Snapshot state and setup under a bounded lock. */
 static esp_err_t status_get(httpd_req_t *req)
 {
     if (xSemaphoreTake(mutex, pdMS_TO_TICKS(50)) != pdTRUE) { return reject(req, "503 Service Unavailable", "Busy"); }
     gripper_settings_t settings = saved;
     gripper_state_t state = published_state;
+    float position = published_position;
+    float current_a = published_current_a;
     xSemaphoreGive(mutex);
     const char *name = "FAULT";
     switch (state)
     {
         case GRIPPER_OFF: name = "OFF"; break;
         case GRIPPER_IDLE: name = "READY"; break;
-        case GRIPPER_MOVING: name = "GRIPPING_SIM"; break;
-        case GRIPPER_GRABBED: name = "GRABBED_SIM"; break;
+        case GRIPPER_MOVING: name = "CLOSING"; break;
+        case GRIPPER_GRABBED: name = "GRABBED"; break;
+        case GRIPPER_OPENING: name = "OPENING"; break;
         default: break;
     }
     wifi_sta_list_t clients;
     if (esp_wifi_ap_get_sta_list(&clients) != ESP_OK) { return reject(req, "503 Service Unavailable", "Wi-Fi status unavailable"); }
     char response[512];
     int count = snprintf(response, sizeof(response),
-        "{\"token\":\"%08" PRIx32 "\",\"state\":\"%s\",\"motion_locked\":true,\"current_a\":null,\"pot\":null,\"clients\":%d,\"open_us\":%" PRIu32 ",\"closed_us\":%" PRIu32 ",\"travel_ms\":%" PRIu32 ",\"trip_ma\":%" PRIu32 ",\"brightness\":%" PRIu32 ",\"buzzer_enabled\":%" PRIu32 "}",
-        token, name, clients.num, settings.open_us, settings.closed_us, settings.travel_ms,
+        "{\"token\":\"%08" PRIx32 "\",\"state\":\"%s\",\"position\":%d,\"current_a\":%.2f,\"clients\":%d,\"open_us\":%" PRIu32 ",\"closed_us\":%" PRIu32 ",\"travel_ms\":%" PRIu32 ",\"trip_ma\":%" PRIu32 ",\"brightness\":%" PRIu32 ",\"buzzer_enabled\":%" PRIu32 "}",
+        token, name, (int)(position * 100.0f + 0.5f), (double)current_a, clients.num, settings.open_us, settings.closed_us, settings.travel_ms,
         settings.trip_ma, settings.brightness, settings.buzzer_enabled);
     if ((count < 0) || ((size_t)count >= sizeof(response))) { return ESP_FAIL; }
     esp_err_t result = httpd_resp_set_type(req, "application/json");
@@ -130,10 +135,10 @@ static esp_err_t command_post(httpd_req_t *req)
     else { accepted = xQueueSend(commands, &command, 0) == pdTRUE; }
     xSemaphoreGive(mutex);
     if (!accepted) { return reject(req, "503 Service Unavailable", "Command busy; not accepted"); }
-    return reject(req, "202 Accepted", "Queued; check status for resulting state. Grip is simulated.");
+    return reject(req, "202 Accepted", "Queued; check status for resulting state.");
 }
 
-/* Persist one versioned blob while OFF; lock prevents concurrent enable consumption. */
+/* Persist one versioned blob while unpowered; lock prevents concurrent enable consumption. */
 static esp_err_t settings_post(httpd_req_t *req)
 {
     char body[APP_WEB_BODY_SIZE];
@@ -164,7 +169,7 @@ static esp_err_t settings_post(httpd_req_t *req)
     }
     if (!gripper_settings_valid(&candidate)) { return reject(req, "400 Bad Request", "Settings out of range"); }
     if (xSemaphoreTake(mutex, pdMS_TO_TICKS(50)) != pdTRUE) { return reject(req, "503 Service Unavailable", "Busy"); }
-    if (published_state != GRIPPER_OFF)
+    if ((published_state != GRIPPER_OFF) && (published_state != GRIPPER_FAULT))
     {
         xSemaphoreGive(mutex);
         return reject(req, "409 Conflict", "Disable power before saving");
@@ -180,7 +185,7 @@ static esp_err_t settings_post(httpd_req_t *req)
     if (result == ESP_OK) { saved = candidate; }
     xSemaphoreGive(mutex);
     if (result != ESP_OK) { return reject(req, "500 Internal Server Error", "Save failed; active settings unchanged"); }
-    return httpd_resp_sendstr(req, "Saved. Motion remains locked; pulse/trip settings are not yet applied.");
+    return httpd_resp_sendstr(req, "Saved.");
 }
 
 bool gripper_web_start(void)
@@ -229,15 +234,17 @@ bool gripper_web_start(void)
     {
         if (httpd_register_uri_handler(server, &routes[index]) != ESP_OK) { return false; }
     }
-    ESP_LOGI(TAG, "Open AP %s; setup http://192.168.4.1 ; physical motion LOCKED", APP_WEB_SSID);
+    ESP_LOGI(TAG, "Open AP %s; control page http://192.168.4.1", APP_WEB_SSID);
     return true;
 }
 
-char gripper_web_poll(gripper_state_t state, gripper_settings_t *settings)
+char gripper_web_poll(gripper_state_t state, float position, float current_a, gripper_settings_t *settings)
 {
     if ((server == NULL) || (settings == NULL)) { return 0; }
     if (xSemaphoreTake(mutex, 0) != pdTRUE) { return 0; }
     published_state = state;
+    published_position = position;
+    published_current_a = current_a;
     *settings = saved;
     char command = 0;
     if (disable_pending)

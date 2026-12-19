@@ -11,11 +11,10 @@ One MG995 servo drives all three fingers. The finger tool attaches to the wrist 
 | Folder | What it holds |
 |---|---|
 | [`pcb/`](pcb) | The wrist board: KiCad schematic and layout, gerbers ready for fabrication, BOM, renders and wiring. See its [README](pcb/README.md) |
-| [`firmware/`](firmware) | PlatformIO firmware for the Glyph S3 Lucid: grip and release, over-current cut-off, LCD and LED ring animations, and a Wi-Fi control page with a live current graph. See its [README](firmware/README.md) |
-| [`cad-simulation/`](cad-simulation) | The gripper's CAD (Onshape link and an STL of every part), MuJoCo simulation scenes grabbing a ball, a rock and a dumbbell, and a URDF. See its [README](cad-simulation/README.md) |
+| [`firmware/`](firmware) | Firmware for the Glyph S3 Lucid. `platformio/` does grip and release, over-current cut-off, LCD and LED ring animations, and a Wi-Fi control page with a live current graph. `firmgen/` is an ESP-IDF version made with FirmGen, with its chat. See its [README](firmware/README.md) |
+| [`cad-simulation/`](cad-simulation) | The gripper's CAD: Onshape link, a STEP of the whole assembly and an STL of every part. See its [README](cad-simulation/README.md) |
 
 ## Status
 
 - **PCB:** rev A, with ERC and DRC clean.
-- **Firmware:** compiles, and its screens and control page have been checked off the board. It hasn't run on the hardware yet.
-- **Simulation:** runs in MuJoCo.
+- **Firmware:** the PlatformIO version compiles, and its screens and control page have been checked off the board, but it hasn't run on the hardware yet. The FirmGen version builds, with servo motion locked.

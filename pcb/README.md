@@ -100,8 +100,8 @@ The back of the board has the same wiring table and GPIO map printed on the silk
 | `docs/` | Schematic PDF/SVG, BOM CSV, pick-and-place CSV, renders, layer SVGs, DRC/ERC reports |
 | `scripts/build_board.py` | Placement, outline, silkscreen, 2-layer grid router, GND vias/pours (runs in KiCad's Python) |
 | `scripts/make.sh` | Rebuild, then run DRC/ERC and all exports. `--export` skips the rebuild |
-| [`../firmware/`](../firmware) | PlatformIO firmware for the Glyph S3 Lucid: servo grip and release, current trip, a Wi-Fi control page with a live current graph, LCD and LED ring animations. See its [README](../firmware/README.md) |
-| [`../cad-simulation/`](../cad-simulation) | The gripper's CAD (Onshape link, STL of every part), MuJoCo simulation and URDF. See its [README](../cad-simulation/README.md) |
+| [`../firmware/`](../firmware) | Firmware for the Glyph S3 Lucid: a PlatformIO version (servo grip and release, current trip, a Wi-Fi control page with a live current graph, LCD and LED ring animations) and an ESP-IDF version made with FirmGen. See its [README](../firmware/README.md) |
+| [`../cad-simulation/`](../cad-simulation) | The gripper's CAD: Onshape link, STEP of the assembly, STL of every part. See its [README](../cad-simulation/README.md) |
 
 Paths in this table are relative to this `pcb/` folder. To rebuild after editing the schematic: in pcbnew run *Update PCB from Schematic* (F8) and save, then run `scripts/make.sh`.
 

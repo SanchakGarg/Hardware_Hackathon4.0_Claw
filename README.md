@@ -69,6 +69,21 @@ The gripper picking up a ball in the MuJoCo simulation, built from the same CAD:
 
 It picks up a box, an egg, a can, a bottle, a cube and a capsule as well: see the [simulation section](cad-simulation/README.md#simulation).
 
+## Circuit features
+
+The wrist board is a 64 × 70 mm, 2-layer PCB that sits between the 5 V supply, the Glyph S3 Lucid and the finger tool. It does the following:
+
+- **Protects the input.** An SMBJ5.0A TVS diode clamps spikes on the 5 V input, and a 220 µF capacitor plus a 1 µF capacitor smooth the supply when the servo draws current suddenly.
+- **Switches servo power.** An SI2323DS P-MOSFET, driven by a BC847 transistor from GPIO8, turns the tool's 5 V on and off. A resistor holds it off at boot, so the servo can't twitch while the ESP32 starts up or is being flashed. Turning it off also makes a tool safe to pull off, and lets the firmware act as an electronic fuse.
+- **Measures servo current.** An ACS712 sits in the servo supply only, so it reads the servo's current and nothing else. Its output goes through a 4.7k/10k divider into the ESP32's 3.3 V range, with a 1 µF filter, to GPIO10. This is what lets Claw sense grip force and cut power on a jam.
+- **Reads the servo's position.** A wire from the servo's pot comes back through the fourth magnet, through a 10k/10k divider and 1 µF filter, to GPIO4, giving the fingers' actual position.
+- **Steadies the servo supply.** A second 220 µF and a 1 µF capacitor at the tool port supply the servo's current bursts locally.
+- **Connects the tool through magnets.** The J4 tool port carries 5 V, ground, the servo signal and the position feedback to the four wrist magnets.
+- **Drives the LED ring.** A BSS138 level shifter turns the ESP32's 3.3 V data into the 5 V the WS2812B ring expects. A solder jumper bypasses it for rings that accept 3.3 V.
+- **Beeps and reads a button.** A BC847 switches the buzzer, and the push button uses the ESP32's internal pull-up.
+- **Holds the controller.** The Glyph S3 Lucid plugs into sockets. Every signal uses ADC1 pins, which keep working while Wi-Fi is on, and none uses the ESP32's boot-mode pins.
+- **Easy to build.** It uses hand-solderable 0805 and SOT-23 parts on one side. The wiring table and pin map are printed on the back, and the board passes ERC and DRC with no errors.
+
 ## What's in this repo
 
 | Folder | Contents |

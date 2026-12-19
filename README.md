@@ -37,6 +37,12 @@ Hardware Hackathon 4.0's **Problem 01** asks for a modular or adaptive end-effec
 
 **It verifies the release.** When the gripper opens, the servo's current drops back to its idle level as soon as the fingers stop pushing on the object, which shows the part has been let go.
 
+### From the first idea to this design
+
+The first idea went further. Each finger would have had its own motors at its base, letting it turn in yaw, pitch and roll. The gripper could then have oriented each finger to suit the object: spreading them wide around a large box, bringing two together to pinch a thin part, or angling them to cradle a round one. That would have made it adaptable not just in how the fingers close, but in where they point.
+
+With the time, parts and budget available at the hackathon, we narrowed it down. The three fingers now have a fixed orientation, and each finger has 2 degrees of freedom, a base segment and a tip segment, all driven together by one servo through the worm. The fingers can't be re-aimed, but the linkage still lets each one wrap around the object as described above, so the gripper handles a wide variety of shapes and sizes with one motor, a simpler build and far fewer parts. The original design, with motors at each finger base, is the natural next step.
+
 ## What Claw does
 
 - **Tools swap in seconds.** The finger tool holds onto the wrist with 4 neodymium magnets, and those magnets also carry the servo's 5 V, ground, control signal and position feedback. There's no connector to unplug.
@@ -169,6 +175,6 @@ The ESP-IDF firmware was built with FirmGen. Its exported chat is in [`firmware/
 - **Four contacts per tool.** The magnet interface carries only power, ground, one signal and one feedback line. A tool with more motors or sensors would need more contacts or a data bus.
 - **No live position reading.** The firmware knows where it told the servo to go, not where the fingers actually are, so it can't report how far they closed around an object.
 - **Grip force is inferred, not measured.** Servo current also depends on speed, friction and gear wear. Without sensors in the fingertips, the gripper can't feel where it touches or notice an object slipping.
-- **One motor for three fingers.** The fingers close together and adapt to the object's shape, but they can't move independently, so precise pinches and in-hand repositioning are out of reach.
+- **One motor for three fingers.** The fingers close together and adapt to the object's shape, but they can't move independently or change where they point, so precise pinches and in-hand repositioning are out of reach. The original three-motor design would address this.
 - **Slow by design.** The worm keeps the grip without power, but loses much of the motor's power to friction, so closing is slow.
 - **Small servo, plastic gears.** A 5 V hobby servo and printed gears suit light objects. Heavier loads need a stronger motor and metal or nylon gears.

@@ -1,6 +1,6 @@
 # Gripper Wrist Controller: rev A
 
-This is the wrist board for MagGrip, a 3-finger gripper. One MG995 servo closes all three fingers through a push plate. The finger tool attaches to the wrist with **4 neodymium magnets that also carry power and signals**, so tools swap in seconds. The board handles power protection and switching, servo current sensing (grip force and contact), servo position feedback, a WS2812 status ring, a buzzer and a button. A **Glyph S3 Lucid** (ESP32-S3) plugs into female-header sockets on the board and controls everything.
+This is the wrist board for Claw, a 3-finger gripper. One MG995 servo closes all three fingers through a push plate. The finger tool attaches to the wrist with **4 neodymium magnets that also carry power and signals**, so tools swap in seconds. The board handles power protection and switching, servo current sensing (grip force and contact), servo position feedback, a WS2812 status ring, a buzzer and a button. A **Glyph S3 Lucid** (ESP32-S3) plugs into female-header sockets on the board and controls everything.
 
 ![top](docs/render_top.png)
 

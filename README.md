@@ -1,4 +1,4 @@
-# MagGrip
+# Claw
 
 A 3-finger robot gripper with tools that swap on magnets, built for Hardware Hackathon 4.0.
 

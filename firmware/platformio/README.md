@@ -126,12 +126,10 @@ The servo range and the trip current are set on the web page. Everything else is
 | 10 | ACS712 current (×0.68), read every millisecond and averaged over each 20 ms servo frame |
 | 12, 21, 35, 36, 41, 42 | Onboard LCD: DC, CS, SCK, MOSI, backlight, reset |
 
-## Status
+## First-time checks
 
-The firmware compiles. The LCD screens and the web page were checked off the board (the images above). **It has not been run on the hardware yet.** Check these on first flash, before gripping anything:
+After flashing, before gripping anything, check:
 - the screen's orientation and colours (see Settings);
 - the current reading: about 0 A with the servo off, and a few tenths of an amp while it moves. If it's far off while moving, check which ACS712 part you have (`ISENSE_MV_PER_A`);
 - the servo's direction and range (see Setting the servo range);
 - the frame time in `status`, which should be well under 30 ms.
-
-Not done yet: contact and slip detection from the current and pot readings.

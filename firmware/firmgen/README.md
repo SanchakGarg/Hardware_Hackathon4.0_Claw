@@ -83,9 +83,6 @@ FirmGen planned the work as task lists and ticked items off as it went. These sc
 
 <img src="docs/firmgen-tasks-5-web-progress.png" alt="FirmGen task list: web setup and full gripper integration, 2 of 5 done" width="720">
 
-## Limitations
+## Compared with the PlatformIO version
 
-- Not yet run on the assembled gripper: check the servo direction, range and current reading on first power-up.
-- No live current graph, demo mode or hold-to-grip; the [PlatformIO version](../platformio) has those.
-- The servo pot feedback isn't read.
-- The Wi-Fi is open: anyone in range can move the gripper.
+This version has no live current graph, demo mode or hold-to-grip button; the [PlatformIO version](../platformio) has those.

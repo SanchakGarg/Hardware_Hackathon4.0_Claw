@@ -14,15 +14,12 @@
 
 ## What's here
 
-```
-cad-simulation/
-├── cad/
-│   ├── gripper.step   the whole assembly as STEP (AP242), for any CAD program
-│   └── assets/        an STL of every part (+ .part metadata)
-├── docs/gripper.png   the picture above
-└── mujoco-sim/        MuJoCo simulation: pick-and-place on a gantry, payload test,
-                       7 test objects (see mujoco-sim/README.md)
-```
+| Path | Contents |
+|---|---|
+| [`cad/gripper.step`](cad/gripper.step) | The whole assembly as STEP (AP242), for any CAD program |
+| [`cad/assets/`](cad/assets) | An STL of every part, ready to print (+ `.part` metadata) |
+| [`mujoco-sim/`](mujoco-sim) | MuJoCo simulation: pick-and-place on a gantry, payload test, 7 test objects |
+| [`docs/`](docs) | Pictures, diagrams and simulation recordings used in these READMEs |
 
 ## The STEP file
 
@@ -32,9 +29,7 @@ STEP has no way to store mates, so it's a static assembly. The movable model, wi
 
 ## How it moves
 
-```
-MG995 servo ──► worm (single start) ──► three 30T gears (30:1) ──► 13T pinion on each finger's link_1
-```
+<p align="center"><img src="docs/drivetrain.svg" alt="Drive train: MG995 servo turns a single-start worm, which drives three 30-tooth gears (30:1), each turning a 13-tooth pinion on a finger link (30:13), which moves the three fingers" width="100%"></p>
 
 - The servo turns the worm, and the worm turns all three gears together, so all three fingers close at once. A worm can't be turned backwards by its gear, so the grip holds with the power off.
 - Each finger is a closed four-bar linkage with a sprung tip. The finger swings in as one piece until its base touches the object, then the tip curls around it.
@@ -56,6 +51,16 @@ The servo itself (MG995) is in the STEP for reference, and isn't printed.
 
 ## Simulation
 
-[`mujoco-sim/`](mujoco-sim) simulates the gripper on an x/y/z gantry, picking up seven test objects (ball, box, egg, can, bottle, cube, capsule), and measures the heaviest load it can hold. Setup and commands are in its [README](mujoco-sim/README.md).
+[`mujoco-sim/`](mujoco-sim) simulates the gripper on an x/y/z gantry, picking up seven test objects, and measures the heaviest load it can hold. Setup and commands are in its [README](mujoco-sim/README.md).
+
+**Picking up a ball:** lower, close, lift, hold, put down, open.
+
+<p align="center"><img src="docs/sim-pick-ball.gif" alt="Simulation: the gripper picks up a ball, lifts it, puts it down and lets go" width="600"></p>
+
+**All seven objects at 3× speed:** ball, box, egg, can, bottle, cube and capsule.
+
+<p align="center"><img src="docs/sim-all-objects.gif" alt="Simulation at 3x speed: the gripper picks up and puts down a ball, box, egg, can, bottle, cube and capsule in turn" width="480"></p>
+
+The full-speed recording is in [`docs/sim-demo.mp4`](docs/sim-demo.mp4). It was made with `pick.py all <file>.mp4` (camera pulled back a little).
 
 An older simulation and a URDF are in the git history, up to commit `deb1596`.

@@ -40,22 +40,15 @@ Most hobby and classroom robot arms carry one gripper, bolted on and wired in. C
 
 ## How it works
 
-```
- 5 V 2 A adapter
-       │
-       ▼
- ┌──────────────────── wrist board ────────────────────┐
- │  surge protection ──► Glyph S3 Lucid (ESP32-S3)      │  LCD, Wi-Fi control page
- │                   ──► LED ring, buzzer, button       │
- │                   ──► servo power switch ◄── GPIO8   │  off at boot
- │                             │                        │
- │                   ACS712 current sensor ──► GPIO10   │  grip force
- └─────────────────────────────┼────────────────────────┘
-                               ▼
-          4 magnets: 5 V, GND, servo signal, pot feedback
-                               ▼
-      MG995 ──► worm ──► three 30T gears ──► three fingers     (finger tool)
-```
+<p align="center"><img src="docs/system.svg" alt="System diagram: the 5 V adapter feeds input protection on the wrist board, which powers the Glyph S3 Lucid, the LED ring, buzzer and button, and a servo power switch. Servo power runs through the ACS712 current sensor to the 4 magnets and the MG995 in the finger tool, which turns the worm, three gears and three fingers. The Glyph switches servo power on GPIO8, reads current on GPIO10, and drives the servo and reads its pot through the magnets." width="100%"></p>
+
+## See it work
+
+The gripper picking up a ball in the MuJoCo simulation, built from the same CAD: it lowers, closes, lifts, holds, puts the ball down and lets go.
+
+<p align="center"><img src="cad-simulation/docs/sim-pick-ball.gif" alt="Simulation: the gripper lowers over a ball, closes its three fingers around it, lifts it, puts it down and opens" width="600"></p>
+
+It picks up a box, an egg, a can, a bottle, a cube and a capsule as well: see the [simulation section](cad-simulation/README.md#simulation).
 
 ## What's in this repo
 
@@ -143,21 +136,9 @@ The ESP-IDF firmware was built with FirmGen. Its exported chat is in [`firmware/
 
 ## Limitations
 
-- **Not yet tested on the assembled gripper.** Both firmware versions compile, but the servo direction, the servo range and the current reading still have to be checked on first power-up.
-- **Servo travel needs checking.** In the simulation the worm turns about 3 full turns from open to closed, while a standard MG995 turns only about half a turn. Check how far the fingers really close; a 360° or continuous-rotation servo may be needed.
-- **Grip force is estimated, not measured.** It's inferred from the servo current, which also depends on speed and friction. Calibrate it against a kitchen scale before relying on it.
-- **The gears are the weak point.** The simulation puts far more force on each PLA gear tooth at full servo torque than it can survive. Keep the trip current low, or print the gears in a stronger material.
-- **The Wi-Fi is open.** Anyone in range who joins "Gripper-Wrist" can move the gripper.
-- **USB and the adapter must not be plugged in together,** because the Glyph's USB 5 V back-feeds into the adapter rail.
-- **The servo pot feedback** is wired on the board, but the firmware only reports it; it doesn't use it to detect contact or slip yet.
-- **The STEP file has no mates**, because STEP can't store them. The movable model is in Onshape.
-
-## Submission checklist
-
-- [x] Public GitHub repo named `Hardware_Hackathon4.0_Claw`
-- [x] Detailed README: problem, target users, build steps, wiring, BOM, limitations
-- [x] PCB files: KiCad source and Gerbers, in [`pcb/`](pcb)
-- [x] Firmware source code, documented, in [`firmware/`](firmware)
-- [x] FirmGen task list screenshots, in [this README](#firmgen)
-- [x] FirmGen exported chat, in [`firmware/firmgen/`](firmware/firmgen)
-- [x] CAD STEP file, uploaded and linked: [`gripper.step`](cad-simulation/cad/gripper.step)
+- **Magnets limit the payload.** The magnets that hold the tool on are also its only mechanical joint, so a heavy object, a sideways knock or a twisting load can pull the tool off. Magnet-to-magnet contacts are also small, which suits a small servo's current but not a big motor's.
+- **Four contacts per tool.** The magnet interface carries only power, ground, one signal and one feedback line. A tool with more motors or sensors would need more contacts or a data bus.
+- **Grip force is inferred, not measured.** Servo current also depends on speed, friction and gear wear. Without sensors in the fingertips, the gripper can't feel where it touches or notice an object slipping.
+- **One motor for three fingers.** The fingers close together and adapt to the object's shape, but they can't move independently, so precise pinches and in-hand repositioning are out of reach.
+- **Slow by design.** The worm keeps the grip without power, but loses much of the motor's power to friction, so closing is slow.
+- **Small servo, plastic gears.** A 5 V hobby servo and printed gears suit light objects. Heavier loads need a stronger motor and metal or nylon gears.

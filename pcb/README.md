@@ -27,16 +27,7 @@ This is the wrist board for Claw, a 3-finger gripper. One MG995 servo closes all
 
 ## How it works
 
-```
-DC jack 5V 2A ──► J1 ──┬─ D1 SMBJ5.0A TVS, C1 220µF, C3 1µF
-                       ├─► +5V: Glyph 5V (U1), LED ring (J5), buzzer, ACS712 VCC
-                       └─► Q1 SI2323DS high-side switch ◄─ Q2 BC847 ◄─ PWR_EN (GPIO)
-                                 │ +5V_SW
-                                 ▼
-                       J2 ─► ACS712 IP+ … IP- ─► J2 ─► SERVO_5V ─ C2 220µF, C5 1µF
-                                                          │
-                                         J4 TOOL ─► magnets: 5V · GND · PWM · FB ─► MG995 in the tool
-```
+<p align="center"><img src="docs/power-path.svg" alt="Power path: DC jack to J1 input protection, the always-on +5V rail for the Glyph, LED ring, buzzer and ACS712, then the Q1 high-side switch driven by Q2 from PWR_EN on GPIO8, the ACS712 loop with its output to GPIO10, SERVO_5V bulk capacitors, and the J4 tool port to the MG995" width="100%"></p>
 
 - **Servo power switch (EJECT / e-fuse).** Servo power is **off at boot** (R3 holds Q2 off). Firmware sets `PWR_EN` high to power the tool. It drops `PWR_EN` to eject a tool safely, or when the current stays above about 1.2–1.5 A for too long (a software e-fuse).
 - **Force and contact sensing.** The ACS712 (5 A, 185 mV/A) output passes through a 4.7k/10k divider (×0.68) plus 1 µF, giving 1.70 V at 0 A to `I_SENSE`. Current rises when the fingers meet resistance. Calibrate against a kitchen scale.

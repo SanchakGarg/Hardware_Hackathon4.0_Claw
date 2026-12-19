@@ -38,6 +38,16 @@ Most hobby and classroom robot arms carry one gripper, bolted on and wired in. C
 - Makerspaces and robotics classes, where one arm is shared across projects and tools change often.
 - Demos and hackathons, where a gripper has to be driven from a phone without installing anything.
 
+## Why it's good
+
+- **Swapping a tool takes seconds.** Pull the tool off, snap the next one on: power and signals connect through the same magnets that hold it. No screws, no rewiring and no connector to wear out.
+- **It holds on when the power goes.** The worm can't be turned backwards by the fingers, so a power cut, a reset or a tool swap doesn't drop what the gripper is holding.
+- **It protects itself.** Servo power stays off until the firmware turns it on, and it's cut automatically if the current stays too high, so a jam or a stall doesn't burn out the servo or strip the gears.
+- **It grips odd shapes with one motor.** The fingers wrap around whatever they meet, so a ball, a box, an egg and a bottle all work without changing anything.
+- **Anyone can drive it.** Any phone or laptop with a browser can control it. There's no app, cloud or internet connection, and nothing to install.
+- **Cheap, common parts.** An MG995 hobby servo, an ACS712 sensor, an ESP32-S3 board and 3D-printed parts, all easy to buy and replace.
+- **Fully open and checked before building.** The PCB, firmware and CAD are all here. The mechanism was tested in simulation before printing, and the board passes its electrical and design-rule checks.
+
 ## How it works
 
 <p align="center"><img src="docs/system.svg" alt="System diagram: the 5 V adapter feeds input protection on the wrist board, which powers the Glyph S3 Lucid, the LED ring, buzzer and button, and a servo power switch. Servo power runs through the ACS712 current sensor to the 4 magnets and the MG995 in the finger tool, which turns the worm, three gears and three fingers. The Glyph switches servo power on GPIO8, reads current on GPIO10, and drives the servo and reads its pot through the magnets." width="100%"></p>

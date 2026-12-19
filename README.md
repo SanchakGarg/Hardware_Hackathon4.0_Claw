@@ -29,14 +29,14 @@ Hardware Hackathon 4.0's **Problem 01** asks for a modular or adaptive end-effec
 
 Claw handles different objects without any mechanical changes. Its three fingers are four-bar linkages with sprung tips, so they wrap around whatever they meet: in simulation the same gripper picks up a ball, a box, an egg, a can, a bottle, a cube and a capsule. It is also modular. The finger tool snaps onto the wrist with four magnets that carry its power and signals as well, so a different tool goes on in seconds without screws or rewiring.
 
-The grip is reliable because a worm drives all three fingers together, and a worm can't be turned backwards by its load, so the gripper keeps hold of a part through a power cut or a reset. Grip force is controlled by watching the servo's current, which rises as the fingers squeeze. An operator sets the force limit from a phone, low for fragile parts and higher for heavy ones, and the board cuts servo power within 0.3 s if the limit is passed. For release verification, the servo's position feedback runs back through the magnets to the controller, so the actual finger position can be checked against the command after the gripper lets go.
+The grip is reliable because a worm drives all three fingers together, and a worm can't be turned backwards by its load, so the gripper keeps hold of a part through a power cut or a reset. That's also how Claw knows it has a full grip. While the fingers close, the servo draws a steady current. When they close on the object and can't move any further, the servo stalls and its current spikes. The board sees the spike last for 0.3 s and cuts servo power, and the worm keeps the fingers clamped. That stop, which the firmware shows as FAULT, is the grab being detected. The spike level is the grip force limit: an operator sets it from a phone, low for fragile parts and higher for heavy ones. On release, the servo's current falls back to its idle level once the fingers are no longer pushing on the object.
 
 ## What Claw does
 
 - **Tools swap in seconds.** The finger tool holds onto the wrist with 4 neodymium magnets, and those magnets also carry the servo's 5 V, ground, control signal and position feedback. There's no connector to unplug.
 - **One servo closes three fingers.** An MG995 servo turns a worm, which drives three 30-tooth gears, one per finger. A worm can't be turned backwards by its gear, so the grip holds even with the power off.
 - **Fingers adapt to the object.** Each finger is a four-bar linkage with a sprung tip: it swings in until its base touches the object, then the tip curls around it.
-- **It senses grip force.** A current sensor on the servo supply shows the current rising as the fingers meet resistance. The firmware cuts servo power if the current stays too high, which protects the servo and the gears.
+- **It knows when it has a grip.** When the fingers close on an object and stall, the servo's current spikes. The board detects that, cuts servo power, and the worm holds the grip, which also protects the servo and the gears.
 - **Phone control, with no app.** The board runs its own Wi-Fi network with a control page: live state, power, grip and release buttons, a live current graph and servo range settings.
 - **State at a glance.** An LCD on the controller, a 16-LED ring, a buzzer and a push button.
 
@@ -71,18 +71,7 @@ It picks up a box, an egg, a can, a bottle, a cube and a capsule as well: see th
 
 ## Circuit features
 
-The wrist board is a 64 × 70 mm, 2-layer PCB that sits between the 5 V supply, the Glyph S3 Lucid and the finger tool. It does the following:
-
-- **Protects the input.** An SMBJ5.0A TVS diode clamps spikes on the 5 V input, and a 220 µF capacitor plus a 1 µF capacitor smooth the supply when the servo draws current suddenly.
-- **Switches servo power.** An SI2323DS P-MOSFET, driven by a BC847 transistor from GPIO8, turns the tool's 5 V on and off. A resistor holds it off at boot, so the servo can't twitch while the ESP32 starts up or is being flashed. Turning it off also makes a tool safe to pull off, and lets the firmware act as an electronic fuse.
-- **Measures servo current.** An ACS712 sits in the servo supply only, so it reads the servo's current and nothing else. Its output goes through a 4.7k/10k divider into the ESP32's 3.3 V range, with a 1 µF filter, to GPIO10. This is what lets Claw sense grip force and cut power on a jam.
-- **Reads the servo's position.** A wire from the servo's pot comes back through the fourth magnet, through a 10k/10k divider and 1 µF filter, to GPIO4, giving the fingers' actual position.
-- **Steadies the servo supply.** A second 220 µF and a 1 µF capacitor at the tool port supply the servo's current bursts locally.
-- **Connects the tool through magnets.** The J4 tool port carries 5 V, ground, the servo signal and the position feedback to the four wrist magnets.
-- **Drives the LED ring.** A BSS138 level shifter turns the ESP32's 3.3 V data into the 5 V the WS2812B ring expects. A solder jumper bypasses it for rings that accept 3.3 V.
-- **Beeps and reads a button.** A BC847 switches the buzzer, and the push button uses the ESP32's internal pull-up.
-- **Holds the controller.** The Glyph S3 Lucid plugs into sockets. Every signal uses ADC1 pins, which keep working while Wi-Fi is on, and none uses the ESP32's boot-mode pins.
-- **Easy to build.** It uses hand-solderable 0805 and SOT-23 parts on one side. The wiring table and pin map are printed on the back, and the board passes ERC and DRC with no errors.
+The wrist board sits between the 5 V supply, the controller and the finger tool. It protects the input from spikes and smooths the supply for the servo's sudden current draw. A power switch keeps the servo off until the controller turns it on, so nothing moves while the board starts up, and lets the firmware cut servo power at any moment. A current sensor on the servo's supply measures how hard the servo is working, which is how Claw knows it has gripped something. The board also carries the servo signal and power out to the magnets, drives the LED ring, buzzer and button, and holds the Glyph S3 Lucid in a socket. It's a small 2-layer board with hand-solderable parts, with the wiring printed on its back.
 
 ## What's in this repo
 
@@ -172,6 +161,7 @@ The ESP-IDF firmware was built with FirmGen. Its exported chat is in [`firmware/
 
 - **Magnets limit the payload.** The magnets that hold the tool on are also its only mechanical joint, so a heavy object, a sideways knock or a twisting load can pull the tool off. Magnet-to-magnet contacts are also small, which suits a small servo's current but not a big motor's.
 - **Four contacts per tool.** The magnet interface carries only power, ground, one signal and one feedback line. A tool with more motors or sensors would need more contacts or a data bus.
+- **No live position reading.** The firmware knows where it told the servo to go, not where the fingers actually are, so it can't report how far they closed around an object.
 - **Grip force is inferred, not measured.** Servo current also depends on speed, friction and gear wear. Without sensors in the fingertips, the gripper can't feel where it touches or notice an object slipping.
 - **One motor for three fingers.** The fingers close together and adapt to the object's shape, but they can't move independently, so precise pinches and in-hand repositioning are out of reach.
 - **Slow by design.** The worm keeps the grip without power, but loses much of the motor's power to friction, so closing is slow.

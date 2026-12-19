@@ -1,0 +1,4 @@
+mujoco==4.2.0
+numpy==2.5.5
+# only for re-exporting from Onshape (export.py); needs Python <= 3.14
+onshape-to-robot==1.11.0

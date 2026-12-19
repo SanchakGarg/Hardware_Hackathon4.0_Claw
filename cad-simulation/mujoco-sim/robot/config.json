@@ -1,0 +1,15 @@
+{
+  "url": "https://cad.onshape.com/documents/689395a4fb04c61b59f785c5/w/44ff1aece244cf56c4ff6745/e/4d857c163b45299209099adf",
+  "output_format": "mujoco",
+  // Only the worm (servo) is driven; everything else follows through gear relations
+  "joint_properties": {
+    "default": {"actuated": false},
+    "worm": {"actuated": true, "forcerange": 1.0},  // MG995 stall torque ~1 N.m
+    // Tip joints (phalanx_2 <-> phalanx_1): spring keeps tips straight until the base touches the object;
+    // limits stop them folding back (<0) or curling past 90 deg
+    "Revolute 7": {"stiffness": 0.05, "limits": [0, 1.57]},
+    "Revolute 13": {"stiffness": 0.05, "limits": [0, 1.57]},
+    "Revolute 18": {"stiffness": 0.05, "limits": [0, 1.57]}
+  },
+  "post_import_commands": ["sh robot/postprocess.sh"]
+}

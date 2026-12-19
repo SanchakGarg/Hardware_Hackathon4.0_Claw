@@ -7,3 +7,6 @@ _autosave-*
 .DS_Store
 __pycache__/
 build/
+.env
+.venv/
+MUJOCO_LOG.TXT
